@@ -1,7 +1,7 @@
 import {parseCasePackage} from "../core/portability.mjs";
 import {escapeHTML} from "../core/records.mjs";
 import {ROOT,MODULE_ID} from "../constants.mjs";
-import {catalog,templateFor,templateImage,artworkChoices} from "../core/catalog.mjs";
+import {templatesFor,themeFor,templateFor,templateImage,artworkChoices} from "../core/catalog.mjs";
 import * as service from "../core/service.mjs";
 import {safeImage} from "../core/records.mjs";
 import {requireGM} from "../core/permissions.mjs";
@@ -9,7 +9,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    switchTheme:InvestigationManager.switchTheme,archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;showArchived=false;
@@ -24,8 +24,10 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const records=current?service.listEvidence(this.caseId):[];
     if(!records.some(e=>e.evidenceId===this.evidenceId))this.evidenceId=null;
     const evidence=records.find(e=>e.evidenceId===this.evidenceId);
-    const template=templateFor(evidence?.templateId??"generic");
-    const templates=catalog.templates.map(t=>({...t,selected:t.id===template.id}));
+    const genre=current?.board?.themeId??"fantasy";
+    const template=templateFor(evidence?.templateId??(genre==="scifi"?"forensic-analysis":"generic"));
+    const templates=templatesFor(genre).map(t=>({...t,selected:t.id===template.id}));
+    const themeChoices=[{id:"fantasy",name:"Fantasy"},{id:"scifi",name:"Sci-Fi"}].map(t=>({...t,selected:t.id===genre}));
     const fields=template.fields.map(f=>({...f,value:evidence?.values?.[f.id]??""}));
     const board=current?service.boardStatus(this.caseId):null;
     if(board?.slots?.length){const first=board.slots.find(s=>!s.occupied);if(first)first.selected=true;}
@@ -33,7 +35,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const plannedEvidence=records.map(e=>({...e,selected:e.evidenceId===this.evidenceId}));
     const selectedPlanCount=(current?.board?.plannedPlacements??[]).filter(p=>p.evidenceId===this.evidenceId).length;
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,label:c.name+(c.archived?" (Archived)":""),selected:c.investigationId===this.caseId})),showArchived:this.showArchived,archivedCount:allCases.filter(c=>c.archived).length,current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,plannedEvidence,selectedPlanCount,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,label:c.name+(c.archived?" (Archived)":""),selected:c.investigationId===this.caseId})),showArchived:this.showArchived,archivedCount:allCases.filter(c=>c.archived).length,current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices("all",genre),themeChoices,genre,themeLabel:genre==="scifi"?"Sci-Fi":"Fantasy",board,publicEvidence,plannedEvidence,selectedPlanCount,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
@@ -41,16 +43,27 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const search=this.element.querySelector("[name=gmSearch]");
     search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();for(const el of this.element.querySelectorAll(".ggib-item"))el.hidden=!el.textContent.toLowerCase().includes(q);});
     const templateSelect=this.element.querySelector("[name=templateId]");
-    const artSelect=this.element.querySelector("[name=bundledArtwork]"),artPath=this.element.querySelector("[name=evidenceImage]");
+    const artSelect=this.element.querySelector("[name=bundledArtwork]"),artPath=this.element.querySelector("[name=evidenceImage]"),artFilter=this.element.querySelector("[name=artworkFilter]");
+    const allArt=context.artworkChoices??artworkChoices();
+    const filterArt=()=>{
+      if(!artSelect)return;
+      const selected=artPath?.value?.trim()??"";
+      for(const opt of artSelect.options){
+        const item=allArt.find(a=>a.path===opt.value);
+        opt.hidden=!!item&&artFilter?.value!=="all"&&item.genre!==artFilter?.value&&item.path!==selected;
+      }
+    };
     const updateArtwork=()=>{
       const value=artPath?.value?.trim()??"";
-      if(artSelect)artSelect.value=!value?"":artworkChoices().some(a=>a.path===value)?value:"__custom__";
+      if(artSelect)artSelect.value=!value?"":allArt.some(a=>a.path===value)?value:"__custom__";
+      filterArt();
       const img=this.element.querySelector("[data-template-preview]");
       if(img){try{img.src=safeImage(value)||templateImage(templateSelect.value);}catch{img.removeAttribute("src");}}
     };
     const updateTemplate=()=>{const t=templateFor(templateSelect.value);for(const f of t.fields){const label=this.element.querySelector('[data-field-label="'+f.id+'"]');if(label)label.textContent=f.label;}updateArtwork();};
     artSelect?.addEventListener("change",()=>{if(!artPath||artSelect.value==="__custom__")return;artPath.value=artSelect.value;this.dirty=true;updateArtwork();});
     artPath?.addEventListener("change",updateArtwork);
+    artFilter?.addEventListener("change",filterArt);
     templateSelect?.addEventListener("change",()=>{this.dirty=true;updateTemplate();});
     if(templateSelect)updateTemplate();
     const archiveFilter=this.element.querySelector("[name=showArchived]");
@@ -123,6 +136,14 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   }
   static async deleteCase(){await this.confirmDeletion();}
   static async deleteEvidence(){if(this.evidenceId)await this.confirmDeletion(this.evidenceId);}
+  static async switchTheme(){
+    if(this.busy||!await this.discard())return;
+    const id=this.caseId,record=service.getInvestigation(id),target=this.value("caseTheme");
+    try{themeFor(target);}catch(e){ui.notifications.error(e.message);return;}
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Switch board theme"},content:"<p>Apply "+escapeHTML(target==="scifi"?"Sci-Fi":"Fantasy")+" to this case? The scene and managed objects will be refreshed in their corresponding positions. Existing journals, artwork selections, publication and private reservations are preserved.</p>",rejectClose:false}))return;
+    if(this.caseId!==id)return;
+    await this.run(()=>service.switchTheme(id,target,record.revision),{keepOnError:false});
+  }
   static async archiveCase(){
     if(this.busy||!await this.discard())return;
     const id=this.caseId,record=service.getInvestigation(id),archived=!record.archived;
@@ -140,7 +161,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
   static async saveCase(){
     if(this.dirty&&this.caseId&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save case"},content:"<p>Save case fields? Unsaved evidence edits will be discarded.</p>",rejectClose:false}))return;
-    await this.run(async()=>{const raw={name:this.value("caseName"),description:this.value("caseDescription"),gmNotes:this.value("caseNotes")};
+    await this.run(async()=>{const raw={name:this.value("caseName"),description:this.value("caseDescription"),gmNotes:this.value("caseNotes"),themeId:this.value("caseTheme")||"fantasy"};
       const record=this.caseId?await service.saveInvestigation(this.caseId,raw,this.caseRevision):await service.createInvestigation(raw);
       this.caseId=record.investigationId;this.creating=false;if(record.boardNameWarning)ui.notifications.warn("Case saved, but scene name synchronization failed. Repair Board to retry.");else ui.notifications.info("Investigation saved.");});
   }

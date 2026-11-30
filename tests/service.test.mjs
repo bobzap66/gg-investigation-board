@@ -113,10 +113,11 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.ok(!JSON.stringify(getRecord(publishedBeforeScene)).includes("secret"));
   globalThis.Image=class{set src(value){this.naturalWidth=100;this.naturalHeight=100;queueMicrotask(()=>this.onload());}};
   foundry.documents.Scene={create:async data=>{
-    const sc={...data,id:"board-test",initialLevel:{id:"level",elevation:{bottom:0}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
+    const sc={...data,id:"board-test",initialLevel:{id:"level",elevation:{bottom:0},background:{src:data.levels[0].background.src}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
       getFlag(ns,k){return this.flags?.[ns]?.[k];},
       async delete(){game.scenes.contents.splice(game.scenes.contents.indexOf(this),1);},
       async update(p){apply(this,p);return this;},
+      async updateEmbeddedDocuments(type,patches){assert.equal(type,"Level");for(const p of patches){assert.equal(p._id,this.initialLevel.id);this.initialLevel.background.src=p["background.src"];}return [this.initialLevel];},
       getDimensions(){return {sceneX:0,sceneY:0,sceneWidth:1672,sceneHeight:941};},
       async createEmbeddedDocuments(type,items){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];for(const item of items)col.contents.push({...structuredClone(item),id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];}});},
       async deleteEmbeddedDocuments(type,ids){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];col.contents=col.contents.filter(x=>!ids.includes(x.id));}
@@ -138,6 +139,28 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.ok(!JSON.stringify(sc).includes("Secret subject"));
   await svc.repairBoard(pc);
   assert.deepEqual(placed(),[clue.evidenceId]);
+  const prior=svc.getInvestigation(pc);
+  await svc.switchTheme(pc,"scifi",prior.revision);
+  assert.equal(svc.boardStatus(pc).themeId,"scifi");
+  assert.equal(sc.initialLevel.background.src,"modules/gg-investigation-board/assets/themes/scifi/board.webp");
+  assert.equal(sc.notes.contents[0].texture.src,"modules/gg-investigation-board/assets/themes/scifi/journal-pin.webp");
+  assert.equal(svc.boardStatus(pc).slots[1].reserved,true);
+  assert.equal(publishedBeforeScene.ownership.default,2);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.ok(!JSON.stringify(sc).includes("Secret subject"));
+  const sciExport=svc.exportCasePackage(pc);
+  assert.equal(sciExport.board.layoutId,"scifi-standard");
+  const sciImport=await svc.importCasePackage(sciExport);
+  assert.equal(sciImport.board.themeId,"scifi");
+  assert.ok(svc.listEvidence(sciImport.investigationId).every(e=>!e.published));
+  await svc.setSubject(pc,{name:"Public sci subject"});
+  assert.equal(sc.drawings.contents.find(x=>x.name==="Subject name").textColor,"#d8f9ff");
+  assert.ok(!sc.tiles.contents.some(x=>x.name==="Subject frame"));
+  await svc.switchTheme(pc,"fantasy",svc.getInvestigation(pc).revision);
+  assert.equal(sc.initialLevel.background.src,"modules/gg-investigation-board/assets/themes/fantasy/board.webp");
+  assert.ok(sc.tiles.contents.some(x=>x.name==="Subject frame"));
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.equal(sc.drawings.contents.find(x=>x.name==="Subject name").textColor,"#24180e");
   await assert.rejects(svc.assignPrivatePosition(pc,"slot-1",later.evidenceId));
   await assert.rejects(svc.placeEvidence(pc,"slot-2",clue.evidenceId));
   await svc.publishEvidence(pc,later.evidenceId,later.revision);

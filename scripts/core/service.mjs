@@ -5,9 +5,9 @@ import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permission
 import {clearEvidencePlacements} from "../board/placement.mjs";
 import {ROOT} from "../constants.mjs";
 import {safeImage} from "./records.mjs";
-import {templateImage} from "./catalog.mjs";
+import {templateImage,themeFor,layoutForTheme} from "./catalog.mjs";
 import {getLayout} from "../board/layouts.mjs";
-import {BOARD,boardSceneName,makeBoardData,resolveBoard,clearRegion,renderEvidence,renderSubject} from "../board/scene.mjs";
+import {BOARD,boardSceneName,makeBoardData,resolveBoard,syncSceneTheme,clearRegion,renderEvidence,renderSubject} from "../board/scene.mjs";
 let busy=false;
 const entries=()=>game.journal.contents;
 const players=()=>game.users.contents.filter(u=>!u.isGM);
@@ -155,7 +155,7 @@ async function syncBoardName(scene,record){
 export function boardStatus(caseId){
   requireGM();const c=getRecord(caseDoc(caseId)),scene=boardScene(caseId),layout=getLayout(c.board.layoutId);
   const records=listEvidence(caseId);
-  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:boardPublicName(scene),sceneName:scene?.name??"",slots:layout.slots.map((s,i)=>{
+  return {themeId:c.board.themeId??"fantasy",sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:boardPublicName(scene),sceneName:scene?.name??"",slots:layout.slots.map((s,i)=>{
     const p=c.board.placements?.find(x=>x.slot===s.id),plan=c.board.plannedPlacements?.find(x=>x.slot===s.id),chosen=p??plan;
     return {id:s.id,occupied:!!chosen,reserved:!!plan,plannedEvidenceId:plan?.evidenceId??"",label:"Position "+(i+1)+(chosen?" — "+(p?"":"Reserved: ")+(records.find(r=>r.evidenceId===chosen.evidenceId)?.title??"missing evidence"):" — empty")+(p&&plan?" (reserved)":"")};
   }),subject:c.board.subject??{},plannedSubject:c.board.plannedSubject??c.board.subject??{}};
@@ -167,9 +167,10 @@ async function saveBoard(entry,board){
 export async function createBoard(caseId){return exclusive(async()=>{
   const entry=caseDoc(caseId),state=getRecord(entry);
   let scene=boardScene(caseId);
-  if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId,state.name));
+  if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId,state.name,state.board.themeId));
   if(!scene)throw Error("Could not create board.");
   await syncBoardName(scene,state);
+  await syncSceneTheme(scene,state.board.themeId);
   if(state.board.sceneId!==scene.id)await saveBoard(entry,{...state.board,sceneId:scene.id});
   await projectPendingPlans(entry,scene);
   return scene;
@@ -251,10 +252,10 @@ export async function setSubject(caseId,raw){return exclusive(async()=>{
   await saveBoard(c,{...state.board,subject,plannedSubject:subject});
   await renderSubject(scene,caseId,subject,state.board.layoutId);
 });}
-export async function repairBoard(caseId){return exclusive(async()=>{
-  const c=caseDoc(caseId),scene=boardScene(caseId);
-  if(!scene)throw Error("Create a board first.");
+async function repairBoardCore(c,scene){
+  const caseId=getRecord(c).investigationId;
   await syncBoardName(scene,getRecord(c));
+  await syncSceneTheme(scene,getRecord(c).board.themeId);
   await projectPendingPlans(c,scene);
   const state=getRecord(c);
   let count=0,skipped=0;
@@ -267,6 +268,21 @@ export async function repairBoard(caseId){return exclusive(async()=>{
   }
   await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
   return {count,skipped};
+}
+export async function repairBoard(caseId){return exclusive(async()=>{
+  const c=caseDoc(caseId),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  return repairBoardCore(c,scene);
+});}
+export async function switchTheme(caseId,themeId,expected){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c);checkRevision(state,expected);
+  const target=themeFor(themeId),layoutId=layoutForTheme(themeId),scene=boardScene(caseId);
+  const slots=new Set(getLayout(layoutId).slots.map(s=>s.id));
+  if([...(state.board.placements??[]),...(state.board.plannedPlacements??[])].some(p=>!slots.has(p.slot)))throw Error("A board position does not exist in the destination theme.");
+  if(scene&&(scene.width!==target.width||scene.height!==target.height))throw Error("Restore the original board dimensions before switching themes.");
+  await saveBoard(c,{...state.board,themeId,layoutId});
+  if(scene)try{await repairBoardCore(c,scene);}catch(e){throw Error("Theme saved; board refresh incomplete. Use Repair Board to retry. "+e.message);}
+  return getRecord(c);
 });}
 
 export async function shareBoard(caseId,rawName){return exclusive(async()=>{

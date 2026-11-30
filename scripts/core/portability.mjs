@@ -1,5 +1,6 @@
 import {normalizeCase,normalizeDraft,safeImage} from "./records.mjs";
 import {getLayout} from "../board/layouts.mjs";
+import {layoutForTheme} from "./catalog.mjs";
 export const FORMAT="gg-investigation-board.case";
 export const FORMAT_VERSION=1;
 function shape(v,allowed,label){
@@ -27,8 +28,8 @@ export function validateCasePackage(raw){
     return {key:k,...normalizeDraft({title:str(e.title,160,"Evidence title",true),description:str(e.description,12000,"Evidence description"),gmNotes:str(e.gmNotes,24000,"Evidence notes"),image:str(e.image,2048,"Evidence image"),templateId:str(e.templateId,80,"Template ID",true),values:Object.fromEntries(Object.entries(v).map(([f,s])=>[f,str(s,6000,f)]))})};
   });
   const b=shape(raw.board??{},["themeId","layoutId","subject","placements"],"Board");
-  const themeId=b.themeId??"fantasy",layoutId=b.layoutId??"standard";
-  if(themeId!=="fantasy"||layoutId!=="standard")throw Error("Unsupported board theme or layout.");
+  const themeId=b.themeId??"fantasy",layoutId=b.layoutId??layoutForTheme(themeId);
+  if(layoutId!==layoutForTheme(themeId))throw Error("Unsupported board theme or layout.");
   const slots=new Set(getLayout(layoutId).slots.map(s=>s.id)),used=new Set();
   const s=shape(b.subject??{},["name","image"],"Subject");
   const subject={name:str(s.name,80,"Subject name").trim(),image:safeImage(str(s.image,2048,"Subject image"))};
@@ -53,5 +54,5 @@ export function encodeCasePackage(record,drafts){
     bySlot.set(p.slot,{slot:p.slot,evidenceKey:keys.get(p.evidenceId)});
   }
   const subject=b.plannedSubject??b.subject??{};
-  return validateCasePackage({format:FORMAT,version:FORMAT_VERSION,case:normalizeCase(record),evidence,board:{themeId:b.themeId??"fantasy",layoutId:b.layoutId??"standard",subject:{name:subject.name??"",image:subject.image??""},placements:[...bySlot.values()]}});
+  return validateCasePackage({format:FORMAT,version:FORMAT_VERSION,case:normalizeCase(record),evidence,board:{themeId:b.themeId??"fantasy",layoutId:b.layoutId??layoutForTheme(b.themeId??"fantasy"),subject:{name:subject.name??"",image:subject.image??""},placements:[...bySlot.values()]}});
 }

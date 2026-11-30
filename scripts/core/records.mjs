@@ -1,5 +1,5 @@
 import {MODULE_ID,FLAG,SCHEMA,KINDS,LEVEL} from "../constants.mjs";
-import {templateFor,templateImage} from "./catalog.mjs";
+import {templateFor,templateImage,layoutForTheme} from "./catalog.mjs";
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 export function title(v){const s=clean(v,160);if(!s)throw Error("A name or title is required.");return s;}
 export function safeImage(v){
@@ -25,7 +25,7 @@ const html=s=>"<p>"+escapeHTML(s).replace(/\n/g,"<br>")+"</p>";
 const textPage=(name,content)=>({name,type:"text",ownership:{default:LEVEL.inherit},text:{format:1,content:html(content)}});
 export function caseData(id,raw,previous={}){
   return {schema:SCHEMA,kind:KINDS.case,investigationId:id,revision:(previous.revision??0)+1,...normalizeCase(raw),
-    archived:previous.archived===true,subjects:previous.subjects??[],board:previous.board??{sceneId:null,themeId:"fantasy",layoutId:"standard",placements:[]}};
+    archived:previous.archived===true,subjects:previous.subjects??[],board:previous.board??{sceneId:null,themeId:raw.themeId??"fantasy",layoutId:layoutForTheme(raw.themeId??"fantasy"),placements:[]}};
 }
 export function draftData(caseId,evidenceId,raw,revision=1){
   return {schema:SCHEMA,kind:KINDS.draft,investigationId:caseId,evidenceId,revision,...normalizeDraft(raw)};

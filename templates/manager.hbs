@@ -1,5 +1,5 @@
 <section class="ggib-body">
-  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Fantasy board</span></header>
+  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · {{themeLabel}} board</span></header>
   <div class="ggib-toolbar">
     <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
     <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
@@ -15,6 +15,8 @@
   <fieldset>
     <legend>Private investigation</legend>
     <label>Name <input name="caseName" value="{{current.name}}" maxlength="160"></label>
+    <label>Theme <select name="caseTheme">{{#each themeChoices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+    {{#if hasCase}}<button type="button" data-action="switchTheme">Apply selected theme</button>{{/if}}
     <label>Description <textarea name="caseDescription" rows="2">{{current.description}}</textarea></label>
     <label>GM notes <textarea name="caseNotes" rows="2">{{current.gmNotes}}</textarea></label>
     <button type="button" data-action="saveCase">Save investigation</button>
@@ -33,7 +35,7 @@
     <label>Position <select name="boardSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
     <label>Published evidence <select name="boardEvidence">{{#each publicEvidence}}<option value="{{evidenceId}}">{{title}}</option>{{else}}<option value="">No published evidence</option>{{/each}}</select></label>
     <div class="ggib-toolbar"><button type="button" data-action="place">Place evidence</button><button type="button" data-action="clearPlacement">Clear position only</button></div>
-    {{else}}<button type="button" data-action="createBoard">Create fantasy board</button>{{/if}}
+    {{else}}<button type="button" data-action="createBoard">Create {{themeLabel}} board</button>{{/if}}
     <p class="ggib-hint">Activate the board manually in Foundry. Clearing a board position removes its reservation, not the journal.</p>
     <h3>Private board preparation</h3>
     <label>Position <select name="planSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
@@ -59,6 +61,7 @@
       <legend>Private evidence draft</legend>
       <label>Title <input name="evidenceTitle" value="{{evidence.title}}" maxlength="160"></label>
       <label>Template <select name="templateId">{{#each templates}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{/each}}</select></label>
+      <label>Artwork genre <select name="artworkFilter"><option value="all">All</option><option value="fantasy">Fantasy</option><option value="scifi">Sci-Fi</option></select></label>
       <label>Bundled artwork <select name="bundledArtwork"><option value="">Use template default</option>{{#each artworkChoices}}<option value="{{path}}">{{title}}</option>{{/each}}<option value="__custom__" disabled>Custom artwork path</option></select></label>
       <img data-template-preview class="ggib-preview" alt="Selected evidence artwork">
       {{#each fields}}<label><span data-field-label="{{id}}">{{label}}</span><textarea name="{{id}}" rows="2">{{value}}</textarea></label>{{/each}}
