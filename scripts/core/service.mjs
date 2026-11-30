@@ -1,3 +1,4 @@
+import {validateCasePackage,encodeCasePackage} from "./portability.mjs";
 import {MODULE_ID,FLAG,KINDS,LEVEL} from "../constants.mjs";
 import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
 import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permissions.mjs";
@@ -196,3 +197,29 @@ export async function publishAndPlace(caseId,slot,evidenceId,expected){
   await publishEvidence(caseId,evidenceId,expected);
   try{await placeEvidence(caseId,slot,evidenceId);}catch(e){throw Error("Evidence published; placement incomplete. Refresh and repair or place manually. "+e.message);}
 }
+
+export function exportCasePackage(caseId){
+  requireGM();const c=getRecord(caseDoc(caseId));
+  const drafts=byCase(entries(),caseId,KINDS.draft).map(d=>getRecord(privateDocument(d)));
+  if(new Set(drafts.map(d=>d.evidenceId)).size!==drafts.length)throw Error("Duplicate evidence records; repair before exporting.");
+  return encodeCasePackage(c,drafts);
+}
+export async function importCasePackage(raw){return exclusive(async()=>{
+  const data=validateCasePackage(raw),caseId=newId(),ids=new Map(),created=[];
+  try{
+    for(const e of data.evidence)ids.set(e.key,newId());
+    const record=caseData(caseId,data.case);
+    record.board={...record.board,themeId:data.board.themeId,layoutId:data.board.layoutId,plannedSubject:data.board.subject,
+      plannedPlacements:data.board.placements.map(p=>({slot:p.slot,evidenceId:ids.get(p.evidenceKey)}))};
+    const caseEntry=await create(record,"Private records");created.push(caseEntry);privateDocument(caseEntry);
+    for(const e of data.evidence){
+      const doc=await create(draftData(caseId,ids.get(e.key),e),"Private records");created.push(doc);privateDocument(doc);
+    }
+    return getRecord(caseEntry);
+  }catch(error){
+    const failures=[];
+    for(const doc of created.reverse())try{await doc.delete();}catch(e){failures.push(doc.id);}
+    if(failures.length)throw Error("Import failed; rollback incomplete for journals "+failures.join(", ")+". "+error.message);
+    throw error;
+  }
+});}
