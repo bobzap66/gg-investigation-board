@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "title": "Greene Gaming \u2014 Extra Fantasy Evidence Artwork Pack",
+  "version": "2026-11-30",
+  "assets": [
+    {
+      "path": "assets/evidence/extras/empty-vial.webp",
+      "title": "Empty Vial",
+      "source": "weathered_alchemical_vial_with_residue.png",
+      "category": "physical",
+      "description": "A small empty glass vial with purple residue clinging to the inside.",
+      "tags": [
+        "vial",
+        "glass",
+        "residue",
+        "container",
+        "physical evidence"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "114b1d5e29470f31d0ff0f50f0de62b3b4c3116081c9312c8fd234b97ca28927"
+    },
+    {
+      "path": "assets/evidence/extras/dagger.webp",
+      "title": "Dagger",
+      "source": "weathered_medieval_fantasy_dagger.png",
+      "category": "physical",
+      "description": "A weathered medieval dagger with a wrapped grip and worn blade.",
+      "tags": [
+        "weapon",
+        "dagger",
+        "blade",
+        "murder weapon",
+        "physical evidence"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "6d7771e1fbde80242ebe2b1c49d34da3a23b19afdca228c4671ed091124519a0"
+    },
+    {
+      "path": "assets/evidence/extras/scrap-paper.webp",
+      "title": "Scrap of Paper",
+      "source": "aged_parchment_clue_note.png",
+      "category": "correspondence",
+      "description": "A torn parchment scrap with faint handwriting, a compass mark, and stains.",
+      "tags": [
+        "paper",
+        "note",
+        "scrap",
+        "letter",
+        "clue"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "4073c0f528b39c9d07cb0be5839c283eda1f4dbadd094277fcaf4c501d65950e"
+    },
+    {
+      "path": "assets/evidence/extras/coin-pouch.webp",
+      "title": "Bag of Coins",
+      "source": "weathered_leather_coin_pouch_with_heraldic_coins.png",
+      "category": "ledger",
+      "description": "A leather coin pouch with visible gold and silver coins and a wax seal.",
+      "tags": [
+        "coins",
+        "money",
+        "pouch",
+        "payment",
+        "bribe",
+        "wealth"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "d4e83c1ce073f2375f69730e2342482683ad0938f2299562051406e75da917d3"
+    },
+    {
+      "path": "assets/evidence/extras/witness-dwarf-male.webp",
+      "title": "Dwarven Witness",
+      "source": "worried_dwarf_witness_with_braided_beard.png",
+      "category": "witness",
+      "description": "A worried male dwarf witness gesturing as he gives testimony.",
+      "tags": [
+        "witness",
+        "dwarf",
+        "male",
+        "testimony",
+        "portrait"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "aa8bf0000ffdd5d81d20299fad44b458eb2e227d4add0d88d0fe1ba92ce6a96a"
+    },
+    {
+      "path": "assets/evidence/extras/coded-message.webp",
+      "title": "Coded Message",
+      "source": "weathered_cipher_parchment_with_wax_seal.png",
+      "category": "correspondence",
+      "description": "A folded parchment message covered in arcane cipher symbols and bound with string and wax.",
+      "tags": [
+        "code",
+        "cipher",
+        "message",
+        "secret",
+        "parchment"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "80bb04450e2917fc2d890f4a11c0036eedf4b11eb864daa5a86be510eed94726"
+    },
+    {
+      "path": "assets/evidence/extras/runed-talisman.webp",
+      "title": "Runed Talisman",
+      "source": "runed_amethyst_talisman_pendant.png",
+      "category": "artifact",
+      "description": "A glowing amethyst talisman wrapped in ornate metal filigree with runes.",
+      "tags": [
+        "magic",
+        "talisman",
+        "pendant",
+        "runes",
+        "artifact"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "d433cb172a4528abdc94f967c26024670b1ac21129cae2904b042e44c02b4adc"
+    },
+    {
+      "path": "assets/evidence/extras/alchemical-reagent.webp",
+      "title": "Alchemical Reagent",
+      "source": "amethyst_alchemy_reagent_bottle.png",
+      "category": "analysis",
+      "description": "A stoppered bottle containing vivid purple crystalline alchemical powder.",
+      "tags": [
+        "alchemy",
+        "reagent",
+        "powder",
+        "bottle",
+        "analysis"
+      ],
+      "width": 1122,
+      "height": 1402,
+      "sha256": "f955a2ee9ca8156f362dd31dc76fb0a69bd6d88edca22980b234c2f57ef6289d"
+    }
+  ]
+}

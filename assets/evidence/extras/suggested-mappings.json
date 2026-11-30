@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "notes": "Suggested optional alternate art assignments for the Investigation Board module. These do not overwrite the base catalog automatically.",
+  "suggestedMappings": [
+    {
+      "file": "empty-vial.webp",
+      "useFor": [
+        "physical",
+        "analysis"
+      ]
+    },
+    {
+      "file": "dagger.webp",
+      "useFor": [
+        "physical"
+      ]
+    },
+    {
+      "file": "scrap-paper.webp",
+      "useFor": [
+        "correspondence",
+        "diary"
+      ]
+    },
+    {
+      "file": "coin-pouch.webp",
+      "useFor": [
+        "ledger",
+        "official",
+        "physical"
+      ]
+    },
+    {
+      "file": "witness-dwarf-male.webp",
+      "useFor": [
+        "witness"
+      ]
+    },
+    {
+      "file": "coded-message.webp",
+      "useFor": [
+        "correspondence",
+        "symbol"
+      ]
+    },
+    {
+      "file": "runed-talisman.webp",
+      "useFor": [
+        "artifact",
+        "symbol"
+      ]
+    },
+    {
+      "file": "alchemical-reagent.webp",
+      "useFor": [
+        "analysis",
+        "artifact"
+      ]
+    }
+  ]
+}
