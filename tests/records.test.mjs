@@ -50,3 +50,15 @@ test("placement cleanup uses both investigation and evidence IDs",()=>{
   const a=wrap({investigationId:"a",evidenceId:"e"}),b=wrap({investigationId:"b",evidenceId:"e"}),c=wrap({investigationId:"a",evidenceId:"other"});
   assert.deepEqual(managedPlacements({tiles:{contents:[a,b,c]},notes:{contents:[b,a]}}, "a","e"),{Tile:[a],Note:[a]});
 });
+
+test("private journals accept creator GM ownership but never player or unknown grants",()=>{
+  const gm={id:"gm",isGM:true},p={id:"p",isGM:false};
+  const base={ownership:{default:0,gm:3},pages:{contents:[{ownership:{default:-1,gm:3},testUserPermission:()=>false}]},testUserPermission:()=>false};
+  assert.ok(isPrivate(base,[p],[gm]));
+  assert.ok(!isPrivate({...base,ownership:{...base.ownership,p:1}},[p],[gm]));
+  assert.ok(!isPrivate({...base,ownership:{...base.ownership,unknown:3}},[p],[gm]));
+  assert.ok(!isPrivate({...base,ownership:{default:2,gm:3}},[p],[gm]));
+  assert.ok(!isPrivate({...base,pages:{contents:[{ownership:{default:-1,p:2},testUserPermission:()=>false}]}},[p],[gm]));
+  assert.ok(!isPrivate({...base,testUserPermission:()=>true},[p],[gm]));
+  assert.ok(!isPrivate(base,[p],[{id:"gm",isGM:false}]));
+});

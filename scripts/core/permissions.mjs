@@ -5,11 +5,14 @@ export function requireWriter(){
   const active=game.users?.activeGM;
   if(active&&active.id!==game.user.id)throw Error("Use the active GM client for investigation changes.");
 }
-export function isPrivate(entry,players=[]){
+export function isPrivate(entry,players=[],gms=[]){
+  // Foundry grants the creator OWNER. Accept only explicit grants to currently known GM accounts.
+  const gmIds=new Set(Array.from(gms).filter(u=>u.isGM).map(u=>u.id));
+  const allowed=ownership=>Object.entries(ownership??{}).every(([id,n])=>n<=LEVEL.none||(id!=="default"&&gmIds.has(id)));
   const pages=entry.pages?.contents??[];
   return entry.ownership?.default===LEVEL.none &&
-    Object.values(entry.ownership??{}).every(n=>n<=LEVEL.none) &&
-    pages.every(p=>Object.values(p.ownership??{}).every(n=>n<=LEVEL.none)) &&
+    allowed(entry.ownership) &&
+    pages.every(p=>allowed(p.ownership)) &&
     Array.from(players).every(p=>!entry.testUserPermission(p,LEVEL.limited)&&pages.every(q=>!q.testUserPermission(p,LEVEL.limited)));
 }
 export function isPublished(entry,players=[]){

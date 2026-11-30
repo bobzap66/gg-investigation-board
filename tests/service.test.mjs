@@ -26,6 +26,7 @@ test("independent cases, explicit publication, stale edit protection and scoped 
       async deleteEmbeddedDocuments(type,ids){this.pages.contents=this.pages.contents.filter(p=>!ids.includes(p.id));},
       async delete(){events.push(["delete",this.id,this.ownership.default]);docs.splice(docs.indexOf(this),1);}
     };
+    entry.ownership.gm=3; // Foundry assigns creator ownership
     entry.pages={contents:data.pages.map(p=>mkPage(p,entry))};docs.push(entry);return entry;
   };
   globalThis.foundry={utils:{randomID:()=>String(++seq)},documents:{JournalEntry:{create},Folder:{create:async data=>{const f={...data,id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];}};folders.push(f);return f;}}}};
@@ -34,6 +35,18 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   globalThis.game={user:gm,users:{activeGM:gm,contents:[gm,player]},journal:{contents:docs},folders,scenes:{contents:[scene]}};
   const a=await svc.createInvestigation({name:"Same",gmNotes:"CASE SECRET"});
   const b=await svc.createInvestigation({name:"Same"});
+  assert.equal(svc.listInvestigations().length,2);
+  assert.equal(svc.getInvestigation(a.investigationId).name,"Same");
+  const updated=await svc.saveInvestigation(a.investigationId,{name:"Renamed",gmNotes:"CASE SECRET"},a.revision);
+  assert.equal(updated.revision,2);
+  assert.equal(svc.getInvestigation(a.investigationId).name,"Renamed");
+  const blocked=docs.find(j=>getRecord(j)?.investigationId===b.investigationId);
+  blocked.ownership.p=2;
+  assert.deepEqual(svc.listInvestigations().map(c=>c.investigationId),[a.investigationId]);
+  assert.equal(svc.blockedPrivateRecords()[0].id,blocked.id);
+  assert.throws(()=>svc.getInvestigation(b.investigationId));
+  delete blocked.ownership.p;
+  assert.equal(svc.listInvestigations().length,2);
   const d=await svc.saveEvidence(a.investigationId,null,{title:"Clue",description:"Original",gmNotes:"DRAFT SECRET"});
   const other=await svc.saveEvidence(b.investigationId,null,{title:"Clue",description:"Other"});
   assert.equal(svc.listEvidence(a.investigationId).length,1);

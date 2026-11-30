@@ -15,6 +15,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   async _prepareContext(options){
     requireGM();
     const cases=service.listInvestigations();
+    const blocked=service.blockedPrivateRecords();
     if(!this.creating&&!cases.some(c=>c.investigationId===this.caseId))this.caseId=cases[0]?.investigationId??null;
     const current=this.caseId?service.getInvestigation(this.caseId):null;
     const records=current?service.listEvidence(this.caseId):[];
@@ -27,7 +28,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     if(board?.slots?.length){const first=board.slots.find(s=>!s.occupied);if(first)first.selected=true;}
     const publicEvidence=records.filter(e=>e.published);
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,artworkChoices:artworkChoices(),board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
@@ -59,7 +60,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     controls.forEach(e=>e.disabled=true);
     let success=false;
     try{await fn();this.dirty=false;success=true;}catch(e){console.error(MODULE_ID,e);ui.notifications.error(e.message??String(e));}
-    finally{this.busy=false;controls.forEach(e=>e.disabled=false);if(this.rendered&&(success||!keepOnError))await this.render();}
+    finally{this.busy=false;controls.forEach(e=>e.disabled=false);if(this.rendered&&(success||!keepOnError)){try{await this.render();}catch(e){console.error(MODULE_ID,e);ui.notifications.error("Manager refresh failed: "+(e.message??String(e)));}}}
   }
   static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
   static async saveCase(){

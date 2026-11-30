@@ -10,6 +10,8 @@ import {BOARD,makeBoardData,resolveBoard,clearRegion,renderEvidence,renderSubjec
 let busy=false;
 const entries=()=>game.journal.contents;
 const players=()=>game.users.contents.filter(u=>!u.isGM);
+const gms=()=>game.users.contents.filter(u=>u.isGM);
+const isSafePrivate=entry=>!!entry&&isPrivate(entry,players(),gms());
 const newId=()=>foundry.utils.randomID(24);
 async function exclusive(fn){
   requireWriter();
@@ -17,7 +19,7 @@ async function exclusive(fn){
   busy=true;try{return await fn();}finally{busy=false;}
 }
 function privateDocument(entry){
-  if(!entry||!isPrivate(entry,players()))throw Error("Private record unavailable or ownership has changed. Restore private permissions first.");
+  if(!isSafePrivate(entry))throw Error("Private record unavailable or ownership has changed. Restore private permissions first.");
   return entry;
 }
 function one(docs,label){
@@ -55,12 +57,17 @@ function checkRevision(record,expected){
 }
 export function listInvestigations(){
   requireGM();
-  return entries().filter(d=>getRecord(d)?.kind===KINDS.case).map(d=>getRecord(privateDocument(d))).sort((a,b)=>a.name.localeCompare(b.name));
+  return entries().filter(d=>getRecord(d)?.kind===KINDS.case&&isSafePrivate(d)).map(d=>getRecord(d)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+// Never expose or modify blocked records; let the GM open the remaining manager.
+export function blockedPrivateRecords(){
+  requireGM();
+  return entries().filter(d=>[KINDS.case,KINDS.draft].includes(getRecord(d)?.kind)&&!isSafePrivate(d)).map(d=>({id:d.id,name:d.name}));
 }
 export function getInvestigation(id){requireGM();return getRecord(caseDoc(id));}
 export function listEvidence(caseId){
   requireGM();caseDoc(caseId);
-  return byCase(entries(),caseId,KINDS.draft).map(d=>{
+  return byCase(entries(),caseId,KINDS.draft).filter(isSafePrivate).map(d=>{
     const record=getRecord(privateDocument(d)), snapshots=matchingSnapshots(entries(),caseId,record.evidenceId);
     const snapshot=snapshots[0];
     const visible=snapshots.length===1&&isPublished(snapshot,players());
