@@ -8,3 +8,5 @@
 - v14 tile geometry helpers for the next milestone.
 - No final artwork, board scene creation, full template library, or import/export yet.
 - Live Foundry and Forge validation pending.
+
+- Adopted MIT software license and documented original generated artwork provenance and permissions.
