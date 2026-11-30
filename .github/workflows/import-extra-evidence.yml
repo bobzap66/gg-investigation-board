@@ -1,0 +1,41 @@
+name: Import supplemental evidence artwork
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-extra-evidence.yml', 'gg-investigation-board-extra-evidence-asset-pack.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: ggib-extra-art-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify and import artwork
+        id: import
+        run: |
+          set -euo pipefail
+          if [ ! -f gg-investigation-board-extra-evidence-asset-pack.zip ]; then
+            echo 'No pending archive.'
+            exit 0
+          fi
+          python3 tools/import-extra-evidence.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/evidence ATTRIBUTION.md CHANGELOG.md
+          git rm gg-investigation-board-extra-evidence-asset-pack.zip
+          git commit -m 'Import eight supplemental fantasy evidence illustrations'
+          git push origin HEAD:main
+          echo 'imported=true' >> "$GITHUB_OUTPUT"
+      - name: Build and publish imported source
+        if: steps.import.outputs.imported == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main
