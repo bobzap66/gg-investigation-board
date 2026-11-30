@@ -1,4 +1,6 @@
 import {parseCasePackage} from "../core/portability.mjs";
+import {encodeCaseZip,decodeCaseZip,externalArtwork,uploadCaseArtwork} from "../core/portable-artwork.mjs";
+import {MAX_ZIP,MAX_JSON} from "../core/zip.mjs";
 import {escapeHTML} from "../core/records.mjs";
 import {ROOT,MODULE_ID} from "../constants.mjs";
 import {templatesFor,themeFor,templateFor,templateImage,artworkChoices} from "../core/catalog.mjs";
@@ -9,7 +11,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    switchTheme:InvestigationManager.switchTheme,archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    switchTheme:InvestigationManager.switchTheme,archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,exportZip:InvestigationManager.exportZip,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;showArchived=false;
@@ -89,25 +91,33 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   static async importCase(){
     if(this.busy||!await this.discard())return;
     const file=this.element.querySelector("[name=casePackage]")?.files?.[0];
-    if(!file){ui.notifications.warn("Choose an investigation JSON file first.");return;}
-    if(file.size>8*1024*1024){ui.notifications.error("Investigation JSON exceeds 8 MiB.");return;}
-    let data;
-    try{data=parseCasePackage(await file.text());}catch(e){ui.notifications.error("Invalid investigation JSON: "+e.message);return;}
-    const paths=new Set([data.board.subject.image,...data.evidence.map(e=>e.image)].filter(p=>p&&!p.startsWith(ROOT)));
-    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions; "+paths.size+" external artwork references. Custom assets must already exist in this world.</p><p>A new private case will be created. No existing records will be overwritten and nothing will be published. Reservations are private; subject must be explicitly applied.</p>",rejectClose:false}))return;
-    await this.run(async()=>{const c=await service.importCasePackage(data);this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation imported.");});
+    if(!file){ui.notifications.warn("Choose an investigation JSON or ZIP file first.");return;}
+    const zip=/\.zip$/i.test(file.name);
+    if(file.size>(zip?MAX_ZIP:MAX_JSON)){ui.notifications.error("Package exceeds the allowed size.");return;}
+    await this.run(async()=>{
+      const pack=zip?await decodeCaseZip(await file.arrayBuffer()):null;
+      const data=pack?.data??parseCasePackage(await file.text());
+      const detail=zip?pack.assets.size+" embedded images will be uploaded to a new asset folder.":"JSON references "+externalArtwork(data).length+" custom image paths; those files must already exist.";
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions. "+detail+"</p><p>A new private case will be created. Nothing is published. Uploaded artwork is not protected by journal permissions; do not upload secret images to player-browsable storage.</p>",rejectClose:false}))return;
+      const ready=pack?await uploadCaseArtwork(pack):data;
+      let c;try{c=await service.importCasePackage(ready);}catch(e){throw Error((zip&&pack.assets.size?"Case import failed; uploaded artwork may remain in the new asset folder. ":"")+e.message);}
+      this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation imported.");
+    },{keepOnError:false});
   }
-  static async exportCase(){
+  static async exportCase(){await this.exportPreparation(false);}
+  static async exportZip(){await this.exportPreparation(true);}
+  async exportPreparation(zip){
     if(this.dirty){ui.notifications.warn("Save or discard changes before exporting.");return;}
-    try{
+    if(this.busy)return;
+    await this.run(async()=>{
       const data=service.exportCasePackage(this.caseId);
-      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Export private investigation"},content:"<p>This JSON contains ALL private evidence and GM notes. Keep it away from players. Published progress is not preserved; image files are not included.</p>",rejectClose:false}))return;
-      const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
-      if(blob.size>8*1024*1024)throw Error("Investigation JSON exceeds 8 MiB.");
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Export private investigation"},content:"<p>This package contains ALL private evidence and GM notes. Keep it away from players. Published progress is not preserved.</p><p>"+(zip?"Custom artwork will be fetched and embedded (PNG, JPEG, WebP). Missing, inaccessible or unsupported artwork stops the export. Bundled illustrations remain references.":"JSON contains references, not image files.")+"</p>",rejectClose:false}))return;
+      const blob=new Blob([zip?await encodeCaseZip(data):JSON.stringify(data,null,2)],{type:zip?"application/zip":"application/json"});
+      if(blob.size>(zip?MAX_ZIP:MAX_JSON))throw Error("Package exceeds the allowed size.");
       const url=URL.createObjectURL(blob),a=document.createElement("a");
-      a.href=url;a.download=(data.case.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||"investigation")+".json";
+      a.href=url;a.download=(data.case.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||"investigation")+(zip?".zip":".json");
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch(e){ui.notifications.error(e.message??String(e));}
+    });
   }
   async confirmDeletion(evidenceId=null){
     if(this.busy||!await this.discard())return;
