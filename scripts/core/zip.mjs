@@ -1,6 +1,6 @@
 // Bounded ZIP32 subset: stored and raw-deflate entries, no encryption, ZIP64 or paths outside the package.
 export const MAX_ZIP=64*1024*1024, MAX_IMAGE=10*1024*1024, MAX_JSON=8*1024*1024;
-const MAX_FILES=502, encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
+const MAX_FILES=1003, encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
 const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?(0xedb88320^(i>>>1)):i>>>1;return i>>>0;});
 export function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 const validName=n=>n==="case.json"||/^artwork\/[A-Za-z0-9_-]{1,120}\.(png|jpg|jpeg|webp)$/.test(n);

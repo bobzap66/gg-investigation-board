@@ -1,11 +1,14 @@
 import {artworkChoices} from "./catalog.mjs";
 import {safeImage} from "./records.mjs";
-import {validateCasePackage,parseCasePackage} from "./portability.mjs";
+import {validatePortable,parsePortable,isBackup} from "./backup.mjs";
 import {requireWriter} from "./permissions.mjs";
 import {writeZip,readZip,MAX_IMAGE,MAX_JSON,MAX_ZIP} from "./zip.mjs";
 const enc=new TextEncoder(),dec=new TextDecoder("utf-8",{fatal:true});
 const bundled=()=>new Set(artworkChoices().map(a=>a.path));
-function refs(data){return [data.board.subject,...data.evidence];}
+function refs(data){
+  if(isBackup(data))return [...refs(data.preparation),data.progress.subject,...data.progress.snapshots];
+  return [data.board.subject,...data.evidence];
+}
 export function externalArtwork(data){const known=bundled();return [...new Set(refs(data).map(r=>r.image).filter(p=>p&&!known.has(p)))];}
 function imageType(b){
   if(b.length>=24&&[137,80,78,71,13,10,26,10].every((x,i)=>b[i]===x))return {ext:"png",mime:"image/png"};
@@ -36,7 +39,7 @@ async function fetchImage(path){
   const result=new Uint8Array(size);let pos=0;for(const part of parts){result.set(part,pos);pos+=part.length;}return result;
 }
 export async function encodeCaseZip(raw,{load=fetchImage,verify=verifyDecoded}={}){
-  const data=validateCasePackage(raw),files=new Map(),paths=new Map();let total=0;
+  const data=validatePortable(raw),files=new Map(),paths=new Map();let total=0;
   for(const path of externalArtwork(data)){
     try{
       const b=await load(path),type=checkImage(b);total+=b.length;if(total>MAX_ZIP)throw Error("Package exceeds 64 MiB.");
@@ -52,7 +55,7 @@ export async function encodeCaseZip(raw,{load=fetchImage,verify=verifyDecoded}={
 export async function decodeCaseZip(input,{verify=verifyDecoded}={}){
   const files=await readZip(input);
   if(!files.has("case.json"))throw Error("ZIP is missing case.json.");
-  const data=parseCasePackage(dec.decode(files.get("case.json"))),wanted=new Set(externalArtwork(data)),assets=new Map();
+  const data=parsePortable(dec.decode(files.get("case.json"))),wanted=new Set(externalArtwork(data)),assets=new Map();
   for(const path of wanted){
     if(!path.startsWith("artwork/")||!files.has(path))throw Error("ZIP is missing embedded artwork: "+path);
     const b=files.get(path),type=checkImage(b,path);await verify(b,type);assets.set(path,{bytes:b,...type});
@@ -61,7 +64,7 @@ export async function decodeCaseZip(input,{verify=verifyDecoded}={}){
   return {data,assets};
 }
 export async function remapCaseArtwork(pack,upload){
-  const data=validateCasePackage(pack.data),mapped=new Map();
+  const data=validatePortable(pack.data),mapped=new Map();
   for(const [name,asset] of pack.assets){
     const path=safeImage(await upload(name,asset));
     if(!path||path.startsWith("artwork/"))throw Error("Upload did not return a valid destination path.");
@@ -72,7 +75,7 @@ export async function remapCaseArtwork(pack,upload){
 }
 export async function uploadCaseArtwork(pack){
   requireWriter();
-  if(!pack.assets.size)return validateCasePackage(pack.data);
+  if(!pack.assets.size)return validatePortable(pack.data);
   const picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
   const source=globalThis.ForgeVTT?.usingTheForge?"forgevtt":"data";
   const parent="gg-investigation-board",dir=parent+"/import-"+foundry.utils.randomID(24);

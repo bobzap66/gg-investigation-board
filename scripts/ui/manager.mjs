@@ -1,4 +1,4 @@
-import {parseCasePackage} from "../core/portability.mjs";
+import {parsePortable,isBackup} from "../core/backup.mjs";
 import {encodeCaseZip,decodeCaseZip,externalArtwork,uploadCaseArtwork} from "../core/portable-artwork.mjs";
 import {MAX_ZIP,MAX_JSON} from "../core/zip.mjs";
 import {escapeHTML} from "../core/records.mjs";
@@ -11,7 +11,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    switchTheme:InvestigationManager.switchTheme,archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,exportZip:InvestigationManager.exportZip,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    switchTheme:InvestigationManager.switchTheme,archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,exportZip:InvestigationManager.exportZip,exportBackup:InvestigationManager.exportBackup,exportBackupZip:InvestigationManager.exportBackupZip,exportPlayer:InvestigationManager.exportPlayer,restoreBackup:InvestigationManager.restoreBackup,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;showArchived=false;
@@ -88,7 +88,9 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     try{await fn();this.dirty=false;success=true;}catch(e){console.error(MODULE_ID,e);ui.notifications.error(e.message??String(e));}
     finally{this.busy=false;controls.forEach(e=>e.disabled=false);if(this.rendered&&(success||!keepOnError)){try{await this.render();}catch(e){console.error(MODULE_ID,e);ui.notifications.error("Manager refresh failed: "+(e.message??String(e)));}}}
   }
-  static async importCase(){
+  static async importCase(){await this.importPortable(false);}
+  static async restoreBackup(){await this.importPortable(true);}
+  async importPortable(restoreProgress){
     if(this.busy||!await this.discard())return;
     const file=this.element.querySelector("[name=casePackage]")?.files?.[0];
     if(!file){ui.notifications.warn("Choose an investigation JSON or ZIP file first.");return;}
@@ -96,27 +98,40 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     if(file.size>(zip?MAX_ZIP:MAX_JSON)){ui.notifications.error("Package exceeds the allowed size.");return;}
     await this.run(async()=>{
       const pack=zip?await decodeCaseZip(await file.arrayBuffer()):null;
-      const data=pack?.data??parseCasePackage(await file.text());
+      const data=pack?.data??parsePortable(await file.text()),backup=isBackup(data),prep=backup?data.preparation:data;
+      if(restoreProgress&&!backup)throw Error("Choose a full investigation backup, not a preparation package.");
       const detail=zip?pack.assets.size+" embedded images will be uploaded to a new asset folder.":"JSON references "+externalArtwork(data).length+" custom image paths; those files must already exist.";
-      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions. "+detail+"</p><p>A new private case will be created. Nothing is published. Uploaded artwork is not protected by journal permissions; do not upload secret images to player-browsable storage.</p>",rejectClose:false}))return;
+      const warning=restoreProgress?"<p><strong>This will publish "+data.progress.snapshots.length+" saved evidence snapshots to players"+(data.progress.shared?" and share the restored board in navigation":"")+".</strong> The scene will never be activated automatically. Source user-specific permissions are not copied.</p>":"<p>A new private case will be created. Nothing is published.</p>";
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:restoreProgress?"Restore and publish saved progress":"Import private investigation"},content:"<p><strong>"+escapeHTML(prep.case.name)+"</strong></p><p>"+prep.evidence.length+" private drafts. "+detail+"</p>"+warning+"<p>Uploaded artwork is not protected by journal permissions; do not upload secret images to player-browsable storage.</p>",rejectClose:false}))return;
       const ready=pack?await uploadCaseArtwork(pack):data;
-      let c;try{c=await service.importCasePackage(ready);}catch(e){throw Error((zip&&pack.assets.size?"Case import failed; uploaded artwork may remain in the new asset folder. ":"")+e.message);}
-      this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation imported.");
+      let c;try{c=await service.importCasePackage(ready,{restoreProgress});}catch(e){throw Error((zip&&pack.assets.size?"Case import failed; uploaded artwork may remain in the new asset folder. ":"")+e.message);}
+      this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;if(c.archived)this.showArchived=true;ui.notifications.info(restoreProgress?"Investigation progress restored.":"Private investigation imported.");
     },{keepOnError:false});
   }
-  static async exportCase(){await this.exportPreparation(false);}
-  static async exportZip(){await this.exportPreparation(true);}
-  async exportPreparation(zip){
+  static async exportCase(){await this.exportPortable(false,false);}
+  static async exportZip(){await this.exportPortable(true,false);}
+  static async exportBackup(){await this.exportPortable(false,true);}
+  static async exportBackupZip(){await this.exportPortable(true,true);}
+  static async exportPlayer(){
+    if(this.busy||!await this.discard())return;
+    await this.run(async()=>{
+      const html=service.exportPlayerRecord(this.caseId);
+      this.downloadFile(new Blob([html],{type:"text/html;charset=utf-8"}),"discovered-evidence.html");
+    });
+  }
+  downloadFile(blob,name){
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async exportPortable(zip,backup){
     if(this.dirty){ui.notifications.warn("Save or discard changes before exporting.");return;}
     if(this.busy)return;
     await this.run(async()=>{
-      const data=service.exportCasePackage(this.caseId);
-      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Export private investigation"},content:"<p>This package contains ALL private evidence and GM notes. Keep it away from players. Published progress is not preserved.</p><p>"+(zip?"Custom artwork will be fetched and embedded (PNG, JPEG, WebP). Missing, inaccessible or unsupported artwork stops the export. Bundled illustrations remain references.":"JSON contains references, not image files.")+"</p>",rejectClose:false}))return;
+      const data=backup?service.exportInvestigationBackup(this.caseId):service.exportCasePackage(this.caseId);
+      const name=(backup?data.preparation:data).case.name;
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:backup?"Export full investigation backup":"Export private investigation"},content:"<p>This package contains ALL private evidence and GM notes. Keep it away from players. "+(backup?"Saved publication progress and the managed board are included.":"Published progress is not preserved.")+"</p><p>"+(zip?"Custom artwork will be fetched and embedded (PNG, JPEG, WebP). Missing, inaccessible or unsupported artwork stops the export. Bundled illustrations remain references.":"JSON contains references, not image files.")+"</p>",rejectClose:false}))return;
       const blob=new Blob([zip?await encodeCaseZip(data):JSON.stringify(data,null,2)],{type:zip?"application/zip":"application/json"});
       if(blob.size>(zip?MAX_ZIP:MAX_JSON))throw Error("Package exceeds the allowed size.");
-      const url=URL.createObjectURL(blob),a=document.createElement("a");
-      a.href=url;a.download=(data.case.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||"investigation")+(zip?".zip":".json");
-      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      this.downloadFile(blob,(name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||"investigation")+(backup?"-backup":"")+(zip?".zip":".json"));
     });
   }
   async confirmDeletion(evidenceId=null){

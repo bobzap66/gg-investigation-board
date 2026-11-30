@@ -264,6 +264,27 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.equal(svc.getInvestigation(b.investigationId).archived,true);
   await svc.setInvestigationArchived(b.investigationId,false,svc.getInvestigation(b.investigationId).revision);
   assert.ok(svc.listInvestigations().some(c=>c.investigationId===b.investigationId));
+  // Backup preserves stale published values separately from the private draft.
+  const oldOther=svc.listEvidence(b.investigationId)[0];
+  await svc.saveEvidence(b.investigationId,other.evidenceId,{...oldOther,description:"UNREVEALED REVISION",gmNotes:"GM BACKUP SECRET"},oldOther.revision);
+  await svc.saveEvidence(b.investigationId,null,{title:"UNPUBLISHED CLUE"});
+  const full=svc.exportInvestigationBackup(b.investigationId);
+  assert.equal(full.progress.snapshots[0].description,"Other");
+  assert.equal(full.progress.snapshots[0].stale,true);
+  const html=svc.exportPlayerRecord(b.investigationId);
+  assert.ok(html.includes("Other"));
+  for(const secret of ["UNREVEALED REVISION","GM BACKUP SECRET","UNPUBLISHED CLUE","Archived renamed","modules/gg-investigation-board"])assert.ok(!html.includes(secret));
+  const privateCopy=await svc.importCasePackage(full);
+  assert.equal(privateCopy.board.sceneId,null);
+  assert.ok(svc.listEvidence(privateCopy.investigationId).every(e=>!e.published));
+  const restored=await svc.importCasePackage(full,{restoreProgress:true});
+  assert.notEqual(restored.investigationId,b.investigationId);
+  const restoredDraft=svc.listEvidence(restored.investigationId).find(e=>e.published);
+  assert.equal(restoredDraft.description,"UNREVEALED REVISION");assert.equal(restoredDraft.stale,true);
+  const restoredPub=docs.find(j=>getRecord(j)?.investigationId===restored.investigationId&&getRecord(j).kind==="snapshot");
+  assert.equal(getRecord(restoredPub).description,"Other");assert.equal(restoredPub.ownership.default,2);
+  assert.ok(!JSON.stringify(getRecord(restoredPub)).includes("GM BACKUP SECRET"));
+  assert.equal(pubB.ownership.default,2);
   game.user=player;
   await assert.rejects(svc.duplicateInvestigation(b.investigationId,1));
   assert.throws(()=>svc.previewDeletion(b.investigationId));

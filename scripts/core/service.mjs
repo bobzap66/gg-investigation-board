@@ -1,4 +1,5 @@
 import {validateCasePackage,encodeCasePackage} from "./portability.mjs";
+import {encodeBackup,validateBackup,isBackup,privatePreparation,playerRecordHTML} from "./backup.mjs";
 import {MODULE_ID,FLAG,KINDS,LEVEL,PLACE} from "../constants.mjs";
 import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
 import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permissions.mjs";
@@ -307,26 +308,80 @@ export function exportCasePackage(caseId){
   if(new Set(drafts.map(d=>d.evidenceId)).size!==drafts.length)throw Error("Duplicate evidence records; repair before exporting.");
   return encodeCasePackage(c,drafts);
 }
-async function importCaseCore(raw){
-  const data=validateCasePackage(raw),caseId=newId(),ids=new Map(),created=[];
+export function exportInvestigationBackup(caseId){
+  requireGM();
+  const c=getRecord(caseDoc(caseId)),drafts=byCase(entries(),caseId,KINDS.draft).map(d=>getRecord(privateDocument(d)));
+  if(new Set(drafts.map(d=>d.evidenceId)).size!==drafts.length)throw Error("Duplicate drafts; repair before backup.");
+  const snapshots=byCase(entries(),caseId,KINDS.snapshot);
+  if(snapshots.some(d=>!isPublished(d,players())))throw Error("Incomplete publication; withdraw or repair before backup.");
+  const scene=boardScene(caseId);
+  return encodeBackup(c,drafts,snapshots.map(getRecord),scene?{shared:scene.navigation===true&&scene.ownership?.default>=LEVEL.observer,publicName:boardPublicName(scene).slice(0,100)}:null);
+}
+export function exportPlayerRecord(caseId){
+  requireGM();caseDoc(caseId);
+  const snapshots=byCase(entries(),caseId,KINDS.snapshot).filter(d=>isPublished(d,players()));
+  // Fail closed for conflicting publications, even if only one of them is readable.
+  const records=snapshots.filter(d=>matchingSnapshots(entries(),caseId,getRecord(d).evidenceId).length===1).map(getRecord).sort((a,b)=>a.title.localeCompare(b.title));
+  return playerRecordHTML(records);
+}
+async function importCaseCore(raw,{restoreProgress=false}={}){
+  const backup=isBackup(raw)?validateBackup(raw):null;
+  if(restoreProgress&&!backup)throw Error("Progress restoration requires a backup package.");
+  const progress=restoreProgress?backup.progress:null;
+  const data=backup?(progress?backup.preparation:privatePreparation(backup)):validateCasePackage(raw),caseId=newId(),ids=new Map(),created=[];
+  let scene=null;
   try{
     for(const e of data.evidence)ids.set(e.key,newId());
     const record=caseData(caseId,data.case);
+    record.archived=progress?.archived===true;
     record.board={...record.board,themeId:data.board.themeId,layoutId:data.board.layoutId,plannedSubject:data.board.subject,
-      plannedPlacements:data.board.placements.map(p=>({slot:p.slot,evidenceId:ids.get(p.evidenceKey)}))};
+      plannedPlacements:data.board.placements.map(p=>({slot:p.slot,evidenceId:ids.get(p.evidenceKey)})),
+      ...(progress?{subject:progress.subject,placements:progress.placements.map(p=>({slot:p.slot,evidenceId:ids.get(p.evidenceKey)}))}:{})};
     const caseEntry=await create(record,"Private records");created.push(caseEntry);privateDocument(caseEntry);
     for(const e of data.evidence){
-      const doc=await create(draftData(caseId,ids.get(e.key),e),"Private records");created.push(doc);privateDocument(doc);
+      const revision=progress?.snapshots.find(p=>p.key===e.key)?.stale?2:1;
+      const doc=await create(draftData(caseId,ids.get(e.key),e,revision),"Private records");created.push(doc);privateDocument(doc);
+    }
+    if(progress){
+      // Prepare all snapshots privately first; use exact old published contents, never the revised draft.
+      const pubs=[];
+      for(const p of progress.snapshots){
+        const snapshot=snapshotData(draftData(caseId,ids.get(p.key),p,1));
+        const doc=await create(snapshot,"Discovered evidence");created.push(doc);privateDocument(doc);pubs.push(doc);
+      }
+      if(progress.boardCreated){
+        scene=await foundry.documents.Scene.create(makeBoardData(caseId,record.name,record.board.themeId));
+        if(!scene)throw Error("Could not restore board.");
+        await saveBoard(caseEntry,{...getRecord(caseEntry).board,sceneId:scene.id});
+      }
+      // Explicit progress restore grants standard observer access, not source-world user IDs.
+      for(const doc of pubs){
+        await doc.update({"ownership.default":LEVEL.observer});
+        if(!isPublished(doc,players()))throw Error("Could not restore publication permissions.");
+      }
+      if(scene){
+        // Rebuild ONLY the saved visible projection; pending reservations stay pending.
+        const state=getRecord(caseEntry);
+        for(const p of state.board.placements){
+          const pub=publishedEntry(caseId,p.evidenceId);
+          await renderEvidence(scene,caseId,p.slot,pub,renderRecord(pub),state.board.layoutId);
+        }
+        await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
+        if(progress.shared)await scene.update({name:boardSceneName(progress.publicName),navName:progress.publicName,navigation:true,"ownership.default":LEVEL.observer});
+        else if(progress.publicName)await scene.update({navName:progress.publicName});
+      }
     }
     return getRecord(caseEntry);
   }catch(error){
     const failures=[];
+    for(const doc of created.filter(d=>getRecord(d)?.kind===KINDS.snapshot))try{await revoke(doc);if(!isSafePrivate(doc))throw Error("access remains");}catch{failures.push("revoke "+doc.id);}
+    if(scene)try{await scene.delete();}catch{failures.push("scene "+scene.id);}
     for(const doc of created.reverse())try{await doc.delete();}catch(e){failures.push(doc.id);}
-    if(failures.length)throw Error("Import failed; rollback incomplete for journals "+failures.join(", ")+". "+error.message);
+    if(failures.length)throw Error("Import failed; rollback incomplete: "+failures.join(", ")+". "+error.message);
     throw error;
   }
 }
-export async function importCasePackage(raw){return exclusive(()=>importCaseCore(raw));}
+export async function importCasePackage(raw,options={}){return exclusive(()=>importCaseCore(raw,options));}
 export async function duplicateInvestigation(caseId,expected){return exclusive(async()=>{
   const source=getRecord(caseDoc(caseId));checkRevision(source,expected);
   const data=exportCasePackage(caseId);
