@@ -21,3 +21,5 @@
 - Added a bundled artwork selector with all 21 evidence images, live preview of the selected image, and preserved custom paths and template defaults.
 
 - Fixed private-record validation rejecting explicit GM creator ownership; manager remains usable if another private record is blocked by unsafe permissions. No automatic ownership changes or deletion.
+
+- Fixed v14 evidence withdrawal ownership schema validation: numeric ownership maps, explicit revocation of all grants, verification before cleanup and regression coverage for republishing.

@@ -9,14 +9,18 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   const apply=(doc,patch)=>{
     for(const [key,value] of Object.entries(patch)){
       if(key==="ownership.default")doc.ownership.default=value;
-      else if(key.startsWith("ownership.-="))delete doc.ownership[key.slice(12)];
+      else if(key==="ownership"){
+        assert.ok(Object.values(value).every(v=>Number.isInteger(v)&&v>=-1&&v<=3),"ownership must map IDs to numeric permission levels");
+        doc.ownership={...doc.ownership,...structuredClone(value)};
+      }
+      else if(key.startsWith("ownership.-="))throw Error("v14 ownership schema rejects deletion operators");
       else if(key==="flags."+MODULE_ID+".record")doc.flags[MODULE_ID].record=structuredClone(value);
       else doc[key]=structuredClone(value);
     }
   };
-  const mkPage=(data,entry)=>({...structuredClone(data),id:String(++seq),testUserPermission:(u,n)=>{
-    const page=entry.pages.contents.find(p=>p.id===data.id);
-    return (page?.ownership?.[u.id]??entry.ownership[u.id]??entry.ownership.default)>=n;
+  const mkPage=(data,entry)=>({...structuredClone(data),id:String(++seq),testUserPermission(u,n){
+    const level=this.ownership[u.id]??this.ownership.default??-1;
+    return (level===-1?(entry.ownership[u.id]??entry.ownership.default):level)>=n;
   }});
   const create=async data=>{
     const entry={...structuredClone(data),id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];},testUserPermission(u,n){return (this.ownership[u.id]??this.ownership.default)>=n;},
@@ -61,15 +65,22 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   await assert.rejects(svc.saveEvidence(a.investigationId,d.evidenceId,d,d.revision));
   const tile=(id,investigationId,evidenceId)=>({id,getFlag:(ns,k)=>ns===MODULE_ID&&k===PLACE?{investigationId,evidenceId}:null});
   scene.tiles.contents=[tile("a",a.investigationId,d.evidenceId),tile("b",b.investigationId,other.evidenceId),{id:"manual",getFlag:()=>undefined}];
+  pub.ownership.p=2;
   pub.ownership.offline=3;
   pub.pages.contents[0].ownership.offline=2;
+  pub.pages.contents[0].ownership.p=2;
   await svc.withdrawEvidence(a.investigationId,d.evidenceId);
-  assert.equal(pub.ownership.default,0);assert.equal(pub.ownership.offline,undefined);
-  assert.equal(pub.pages.contents[0].ownership.offline,undefined);
+  assert.equal(pub.ownership.default,0);assert.equal(pub.ownership.p,0);assert.equal(pub.pages.contents[0].ownership.p,0);assert.equal(pub.ownership.offline,0);
+  assert.equal(pub.pages.contents[0].ownership.offline,0);
   assert.deepEqual(scene.tiles.contents.map(x=>x.id),["b","manual"]);
   assert.equal(pubB.ownership.default,2);assert.equal(svc.listEvidence(a.investigationId)[0].hasSnapshot,false);
   assert.equal(svc.listEvidence(a.investigationId)[0].description,"New");
   assert.ok(events.findIndex(e=>e[0]==="update"&&e[1]===pub.id&&e[2]===0)<events.findIndex(e=>e[0]==="clear"));
+  const revised=svc.listEvidence(a.investigationId)[0];
+  const republished=await svc.publishEvidence(a.investigationId,d.evidenceId,revised.revision);
+  assert.notEqual(republished.id,pub.id);
+  await svc.withdrawEvidence(a.investigationId,d.evidenceId);
+  assert.equal(svc.listEvidence(a.investigationId)[0].hasSnapshot,false);
   game.user=player;
   assert.throws(()=>svc.listInvestigations());
   await assert.rejects(svc.createInvestigation({name:"Unauthorized"}));

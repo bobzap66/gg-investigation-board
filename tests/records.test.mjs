@@ -33,7 +33,7 @@ test("private checks reject explicit grants even for absent players",()=>{
   assert.ok(isPrivate(base,[{}]));
   assert.ok(!isPrivate({...base,ownership:{default:0,offline:1}}));
   assert.ok(!isPrivate({...base,pages:{contents:[{ownership:{default:-1,offline:2}}]}}));
-  assert.deepEqual(revokePatch({default:2,offline:3}),{"ownership.default":0,"ownership.-=offline":null});
+  assert.deepEqual(revokePatch({default:2,offline:3}),{ownership:{default:0,offline:0}});
   assert.ok(!isPublished({...base,ownership:{default:2}},[{}]));
 });
 test("invalid images are rejected",()=>{

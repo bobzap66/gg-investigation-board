@@ -98,7 +98,10 @@ export async function publishEvidence(caseId,evidenceId,expected){return exclusi
 export async function withdrawEvidence(caseId,evidenceId){return exclusive(async()=>{
   draftDoc(caseId,evidenceId);
   const snapshots=matchingSnapshots(entries(),caseId,evidenceId);
-  for(const entry of snapshots)await revoke(entry);
+  for(const entry of snapshots){
+    await revoke(entry);
+    if(!isSafePrivate(entry))throw Error("Evidence access could not be fully revoked. Check ownership of the published journal and its pages, then retry withdrawal.");
+  }
   const c=caseDoc(caseId), state=getRecord(c);
   const placements=(state.board.placements??[]).filter(p=>p.evidenceId!==evidenceId);
   if(placements.length!==(state.board.placements??[]).length)await saveBoard(c,{...state.board,placements});

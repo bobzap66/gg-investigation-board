@@ -19,14 +19,12 @@ export function isPublished(entry,players=[]){
   return entry.ownership?.default>=LEVEL.observer &&
     Array.from(players).every(p=>entry.testUserPermission(p,LEVEL.observer)&&(entry.pages?.contents??[]).every(q=>q.testUserPermission(p,LEVEL.observer)));
 }
-// Remove individual grants, including grants to accounts not currently connected.
+// Foundry v14 ownership accepts a mapping of IDs to numeric levels.
+// Revoke existing grants explicitly, including offline users, without deletion operators.
 export function revokePatch(ownership={}){
-  const patch={"ownership.default":LEVEL.none};
-  for(const id of Object.keys(ownership))if(id!=="default")patch["ownership.-="+id]=null;
-  return patch;
+  return {ownership:Object.fromEntries([...new Set(["default",...Object.keys(ownership)])].map(id=>[id,LEVEL.none]))};
 }
 export async function revoke(entry){
-  // Revoke entry first, then any explicit page grants.
   await entry.update(revokePatch(entry.ownership));
   const pages=entry.pages?.contents??[];
   if(pages.length)await entry.updateEmbeddedDocuments("JournalEntryPage",pages.map(p=>({_id:p.id,...revokePatch(p.ownership)})));
