@@ -1,0 +1,102 @@
+import {MODULE_ID,FLAG,KINDS,LEVEL} from "../constants.mjs";
+import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
+import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permissions.mjs";
+import {clearEvidencePlacements} from "../board/placement.mjs";
+let busy=false;
+const entries=()=>game.journal.contents;
+const players=()=>game.users.contents.filter(u=>!u.isGM);
+const newId=()=>foundry.utils.randomID(24);
+async function exclusive(fn){
+  requireWriter();
+  if(busy)throw Error("Another investigation operation is running.");
+  busy=true;try{return await fn();}finally{busy=false;}
+}
+function privateDocument(entry){
+  if(!entry||!isPrivate(entry,players()))throw Error("Private record unavailable or ownership has changed. Restore private permissions first.");
+  return entry;
+}
+function one(docs,label){
+  if(docs.length!==1)throw Error(label+" not found or duplicate records exist.");
+  return docs[0];
+}
+function caseDoc(id){return privateDocument(one(byCase(entries(),id,KINDS.case),"Investigation"));}
+function draftDoc(caseId,evidenceId){caseDoc(caseId);return privateDocument(one(byCase(entries(),caseId,KINDS.draft).filter(d=>getRecord(d).evidenceId===evidenceId),"Evidence draft"));}
+async function folder(name){
+  return game.folders.find(f=>f.type==="JournalEntry"&&!f.folder&&f.getFlag(MODULE_ID,"folderRole")===name) ??
+    await foundry.documents.Folder.create({name:"Investigation Board — "+name,type:"JournalEntry",flags:{[MODULE_ID]:{folderRole:name}}});
+}
+async function create(record,role){
+  const f=await folder(role);
+  const entry=await foundry.documents.JournalEntry.create(journalData(record,f.id));
+  if(!entry)throw Error("Could not create journal.");
+  return entry;
+}
+async function updatePrivate(entry,record){
+  // Flags are authoritative; synchronize managed journal pages without deleting user-added pages.
+  const data=journalData(record,entry.folder?.id??null);
+  const pages=entry.pages.contents;
+  const updates=[],missing=[];
+  for(const p of data.pages){
+    const old=pages.find(q=>q.name===p.name&&q.type===p.type);
+    if(old)updates.push({...p,_id:old.id});else missing.push(p);
+  }
+  if(updates.length)await entry.updateEmbeddedDocuments("JournalEntryPage",updates);
+  if(missing.length)await entry.createEmbeddedDocuments("JournalEntryPage",missing);
+  if(!record.image&&record.kind===KINDS.draft){
+    const old=pages.find(q=>q.name==="Evidence artwork"&&q.type==="image");
+    if(old)await entry.deleteEmbeddedDocuments("JournalEntryPage",[old.id]);
+  }
+  await entry.update({name:data.name,["flags."+MODULE_ID+"."+FLAG]:record});
+  return entry;
+}
+function checkRevision(record,expected){
+  if(record.revision!==expected)throw Error("This record has changed. Refresh before saving.");
+}
+export function listInvestigations(){
+  requireGM();
+  return entries().filter(d=>getRecord(d)?.kind===KINDS.case).map(d=>getRecord(privateDocument(d))).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export function getInvestigation(id){requireGM();return getRecord(caseDoc(id));}
+export function listEvidence(caseId){
+  requireGM();caseDoc(caseId);
+  return byCase(entries(),caseId,KINDS.draft).map(d=>{
+    const record=getRecord(privateDocument(d)), snapshots=matchingSnapshots(entries(),caseId,record.evidenceId);
+    const snapshot=snapshots[0];
+    const visible=snapshots.length===1&&isPublished(snapshot,players());
+    return {...record,published:visible,hasSnapshot:!!snapshot,publicationIssue:!!snapshot&&!visible,stale:visible&&getRecord(snapshot).sourceRevision!==record.revision};
+  }).sort((a,b)=>a.title.localeCompare(b.title));
+}
+export async function createInvestigation(raw){return exclusive(async()=>getRecord(await create(caseData(newId(),raw),"Private records")));}
+export async function saveInvestigation(id,raw,expected){return exclusive(async()=>{
+  const entry=caseDoc(id), old=getRecord(entry);checkRevision(old,expected);
+  return getRecord(await updatePrivate(entry,caseData(id,raw,old)));
+});}
+export async function saveEvidence(caseId,evidenceId,raw,expected){return exclusive(async()=>{
+  caseDoc(caseId);
+  if(!evidenceId)return getRecord(await create(draftData(caseId,newId(),raw),"Private records"));
+  const entry=draftDoc(caseId,evidenceId),old=getRecord(entry);checkRevision(old,expected);
+  return getRecord(await updatePrivate(entry,draftData(caseId,evidenceId,raw,old.revision+1)));
+});}
+export async function publishEvidence(caseId,evidenceId,expected){return exclusive(async()=>{
+  const draft=getRecord(draftDoc(caseId,evidenceId));
+  checkRevision(draft,expected);
+  if(matchingSnapshots(entries(),caseId,evidenceId).length)throw Error("A snapshot already exists. Withdraw it first.");
+  const entry=await create(snapshotData(draft),"Discovered evidence");
+  // Create all pages while private; grant player access only to the whitelisted snapshot.
+  if(matchingSnapshots(entries(),caseId,evidenceId).length!==1)throw Error("Conflicting publications. Withdraw before retrying.");
+  await entry.update({"ownership.default":LEVEL.observer});
+  return entry;
+});}
+export async function withdrawEvidence(caseId,evidenceId){return exclusive(async()=>{
+  draftDoc(caseId,evidenceId);
+  const snapshots=matchingSnapshots(entries(),caseId,evidenceId);
+  for(const entry of snapshots)await revoke(entry);
+  await clearEvidencePlacements(game.scenes.contents,caseId,evidenceId);
+  for(const entry of snapshots)await entry.delete();
+});}
+export async function openPublished(caseId,evidenceId){
+  requireGM();draftDoc(caseId,evidenceId);
+  const entry=one(matchingSnapshots(entries(),caseId,evidenceId),"Published journal");
+  if(!isPublished(entry,players()))throw Error("Publication is incomplete or permissions were changed.");
+  return entry.sheet.render({force:true});
+}

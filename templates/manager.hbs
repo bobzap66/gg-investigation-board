@@ -1,0 +1,43 @@
+<section class="ggib-body">
+  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Foundation</span></header>
+  <div class="ggib-toolbar">
+    <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+    <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
+    <button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
+  </div>
+  <fieldset>
+    <legend>Private investigation</legend>
+    <label>Name <input name="caseName" value="{{current.name}}" maxlength="160"></label>
+    <label>Description <textarea name="caseDescription" rows="2">{{current.description}}</textarea></label>
+    <label>GM notes <textarea name="caseNotes" rows="2">{{current.gmNotes}}</textarea></label>
+    <button type="button" data-action="saveCase">Save investigation</button>
+  </fieldset>
+  {{#if hasCase}}
+  <div class="ggib-columns">
+    <aside class="ggib-list"><h3>Evidence library</h3>
+      <button type="button" data-action="newEvidence"><i class="fa-solid fa-plus"></i> New draft</button>
+      {{#each records}}
+      <button type="button" class="ggib-item {{#if selected}}selected{{/if}}" data-action="selectEvidence" data-id="{{evidenceId}}">
+        <strong>{{title}}</strong>
+        <small>{{#if publicationIssue}}Publication needs repair{{else}}{{#if published}}Published{{#if stale}} · draft revised{{/if}}{{else}}Private{{/if}}{{/if}}</small>
+      </button>
+      {{else}}<p>No evidence yet.</p>{{/each}}
+    </aside>
+    <fieldset>
+      <legend>Private evidence draft</legend>
+      <label>Title <input name="evidenceTitle" value="{{evidence.title}}" maxlength="160"></label>
+      <label>Player-facing findings <textarea name="evidenceDescription" rows="5">{{evidence.description}}</textarea></label>
+      <label>Artwork path or URL <input name="evidenceImage" value="{{evidence.image}}"></label>
+      <label>GM notes — never published <textarea name="evidenceNotes" rows="4">{{evidence.gmNotes}}</textarea></label>
+      <button type="button" data-action="saveEvidence">Save private draft</button>
+      {{#if hasEvidence}}
+        {{#if evidence.hasSnapshot}}
+          {{#if evidence.published}}<button type="button" data-action="openJournal">Open published journal</button>{{/if}}
+          <button type="button" class="ggib-danger" data-action="withdraw">Withdraw evidence</button>
+        {{else}}<button type="button" data-action="publish">Publish saved draft</button>{{/if}}
+      {{/if}}
+      <p class="ggib-hint">Draft edits do not change published snapshots. Board placement arrives in a later milestone.</p>
+    </fieldset>
+  </div>
+  {{/if}}
+</section>

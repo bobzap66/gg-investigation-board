@@ -1,0 +1,67 @@
+import {ROOT,MODULE_ID} from "../constants.mjs";
+import * as service from "../core/service.mjs";
+import {requireGM} from "../core/permissions.mjs";
+const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
+let app;
+export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
+  static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
+    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh
+  }};
+  static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
+  caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
+  _canRender(options){return game.user?.isGM&&super._canRender(options);}
+  async _prepareContext(options){
+    requireGM();
+    const cases=service.listInvestigations();
+    if(!this.creating&&!cases.some(c=>c.investigationId===this.caseId))this.caseId=cases[0]?.investigationId??null;
+    const current=this.caseId?service.getInvestigation(this.caseId):null;
+    const records=current?service.listEvidence(this.caseId):[];
+    if(!records.some(e=>e.evidenceId===this.evidenceId))this.evidenceId=null;
+    const evidence=records.find(e=>e.evidenceId===this.evidenceId);
+    this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,hasCase:!!current,hasEvidence:!!evidence};
+  }
+  async _onRender(context,options){
+    await super._onRender(context,options);
+    this.element.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    const select=this.element.querySelector("[name=caseSelect]");
+    select?.addEventListener("change",async()=>{const next=select.value;if(!next){select.value=this.caseId??"";return;}if(!await this.discard()){select.value=this.caseId??"";return;}await this.run(async()=>{this.creating=false;this.caseId=next;this.evidenceId=null;});});
+  }
+  value(name){return this.element.querySelector('[name="'+name+'"]')?.value??"";}
+  async discard(){return !this.dirty||await foundry.applications.api.DialogV2.confirm({window:{title:"Unsaved changes"},content:"<p>Discard unsaved changes?</p>",rejectClose:false});}
+  async run(fn,{keepOnError=true}={}){
+    requireGM();if(this.busy)return;
+    this.busy=true;
+    const controls=[...this.element.querySelectorAll("button,input,textarea,select")].filter(e=>!e.disabled);
+    controls.forEach(e=>e.disabled=true);
+    let success=false;
+    try{await fn();this.dirty=false;success=true;}catch(e){console.error(MODULE_ID,e);ui.notifications.error(e.message??String(e));}
+    finally{this.busy=false;controls.forEach(e=>e.disabled=false);if(this.rendered&&(success||!keepOnError))await this.render();}
+  }
+  static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
+  static async saveCase(){
+    if(this.dirty&&this.caseId&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save case"},content:"<p>Save case fields? Unsaved evidence edits will be discarded.</p>",rejectClose:false}))return;
+    await this.run(async()=>{const raw={name:this.value("caseName"),description:this.value("caseDescription"),gmNotes:this.value("caseNotes")};
+      const record=this.caseId?await service.saveInvestigation(this.caseId,raw,this.caseRevision):await service.createInvestigation(raw);
+      this.caseId=record.investigationId;this.creating=false;ui.notifications.info("Investigation saved.");});
+  }
+  static async newEvidence(){if(!await this.discard())return;await this.run(async()=>{this.evidenceId=null;});}
+  static async selectEvidence(event,target){if(!await this.discard())return;await this.run(async()=>{this.evidenceId=target.dataset.id;});}
+  static async saveEvidence(){
+    if(this.dirty&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save evidence"},content:"<p>Save evidence fields? Unsaved case edits will be discarded.</p>",rejectClose:false}))return;
+    await this.run(async()=>{const record=await service.saveEvidence(this.caseId,this.evidenceId,{title:this.value("evidenceTitle"),description:this.value("evidenceDescription"),image:this.value("evidenceImage"),gmNotes:this.value("evidenceNotes")},this.evidenceRevision);this.evidenceId=record.evidenceId;ui.notifications.info("Private draft saved.");});
+  }
+  static async publish(){
+    if(this.dirty){ui.notifications.warn("Save or discard edits before publication.");return;}
+    await this.run(async()=>{await service.publishEvidence(this.caseId,this.evidenceId,this.evidenceRevision);ui.notifications.info("Evidence published.");});
+  }
+  static async withdraw(){
+    if(!await this.discard())return;
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Withdraw evidence"},content:"<p>Revoke player journal access and remove managed placements? The private draft remains.</p>",rejectClose:false}))return;
+    await this.run(async()=>{await service.withdrawEvidence(this.caseId,this.evidenceId);ui.notifications.info("Evidence withdrawn.");});
+  }
+  static async openJournal(){if(this.dirty){ui.notifications.warn("Save or discard changes first.");return;}await this.run(()=>service.openPublished(this.caseId,this.evidenceId));}
+  static async refresh(){if(!await this.discard())return;await this.run(async()=>{});}
+  async close(options={}){if(this.busy)return this;if(!await this.discard())return this;return super.close(options);}
+}
+export async function openManager(){requireGM();app??=new InvestigationManager();return app.render({force:true});}

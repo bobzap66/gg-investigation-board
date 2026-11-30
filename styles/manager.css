@@ -1,0 +1,16 @@
+.ggib-manager .window-content{overflow:auto}
+.ggib-body{display:flex;flex-direction:column;gap:12px;padding:12px}
+.ggib-heading{border-bottom:1px solid #a88959;padding-bottom:8px}
+.ggib-heading h2{margin:0;font-family:Georgia,serif}
+.ggib-heading span,.ggib-hint{font-size:12px;opacity:.85}
+.ggib-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ggib-toolbar select{flex:1;min-width:160px}
+.ggib-body fieldset{display:flex;flex-direction:column;gap:7px;min-width:0;border:1px solid #9d835e;border-radius:5px}
+.ggib-body label{display:flex;flex-direction:column;gap:3px}
+.ggib-body textarea{resize:vertical;min-height:40px}
+.ggib-columns{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);gap:12px}
+.ggib-list{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ggib-list .ggib-item{height:auto;display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;padding:7px;overflow-wrap:anywhere}
+.ggib-list .selected{outline:2px solid #b18a4a}
+.ggib-body .ggib-danger{border-color:#b65c4a}
+@media(max-width:650px){.ggib-columns{grid-template-columns:1fr}}

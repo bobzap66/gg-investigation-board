@@ -1,0 +1,63 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import * as svc from "../scripts/core/service.mjs";
+import {getRecord} from "../scripts/core/records.mjs";
+import {MODULE_ID,PLACE} from "../scripts/constants.mjs";
+test("independent cases, explicit publication, stale edit protection and scoped withdrawal",async()=>{
+  let seq=0;
+  const docs=[],folders=[],events=[];
+  const apply=(doc,patch)=>{
+    for(const [key,value] of Object.entries(patch)){
+      if(key==="ownership.default")doc.ownership.default=value;
+      else if(key.startsWith("ownership.-="))delete doc.ownership[key.slice(12)];
+      else if(key==="flags."+MODULE_ID+".record")doc.flags[MODULE_ID].record=structuredClone(value);
+      else doc[key]=structuredClone(value);
+    }
+  };
+  const mkPage=(data,entry)=>({...structuredClone(data),id:String(++seq),testUserPermission:(u,n)=>{
+    const page=entry.pages.contents.find(p=>p.id===data.id);
+    return (page?.ownership?.[u.id]??entry.ownership[u.id]??entry.ownership.default)>=n;
+  }});
+  const create=async data=>{
+    const entry={...structuredClone(data),id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];},testUserPermission(u,n){return (this.ownership[u.id]??this.ownership.default)>=n;},
+      async update(p){apply(this,p);events.push(["update",this.id,this.ownership.default]);return this;},
+      async updateEmbeddedDocuments(type,patches){for(const p of patches){const page=this.pages.contents.find(q=>q.id===p._id);const {_id,...rest}=p;apply(page,rest);}return [];},
+      async createEmbeddedDocuments(type,items){for(const p of items)this.pages.contents.push(mkPage(p,this));},
+      async deleteEmbeddedDocuments(type,ids){this.pages.contents=this.pages.contents.filter(p=>!ids.includes(p.id));},
+      async delete(){events.push(["delete",this.id,this.ownership.default]);docs.splice(docs.indexOf(this),1);}
+    };
+    entry.pages={contents:data.pages.map(p=>mkPage(p,entry))};docs.push(entry);return entry;
+  };
+  globalThis.foundry={utils:{randomID:()=>String(++seq)},documents:{JournalEntry:{create},Folder:{create:async data=>{const f={...data,id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];}};folders.push(f);return f;}}}};
+  const gm={id:"gm",isGM:true},player={id:"p",isGM:false};
+  const scene={tiles:{contents:[]},notes:{contents:[]},async deleteEmbeddedDocuments(type,ids){events.push(["clear",type,ids]);const collection=type==="Tile"?this.tiles:this.notes;collection.contents=collection.contents.filter(d=>!ids.includes(d.id));}};
+  globalThis.game={user:gm,users:{activeGM:gm,contents:[gm,player]},journal:{contents:docs},folders,scenes:{contents:[scene]}};
+  const a=await svc.createInvestigation({name:"Same",gmNotes:"CASE SECRET"});
+  const b=await svc.createInvestigation({name:"Same"});
+  const d=await svc.saveEvidence(a.investigationId,null,{title:"Clue",description:"Original",gmNotes:"DRAFT SECRET"});
+  const other=await svc.saveEvidence(b.investigationId,null,{title:"Clue",description:"Other"});
+  assert.equal(svc.listEvidence(a.investigationId).length,1);
+  await assert.rejects(svc.publishEvidence(b.investigationId,d.evidenceId,d.revision));
+  const pub=await svc.publishEvidence(a.investigationId,d.evidenceId,d.revision);
+  const pubB=await svc.publishEvidence(b.investigationId,other.evidenceId,other.revision);
+  assert.equal(pub.ownership.default,2);
+  assert.ok(!JSON.stringify(getRecord(pub)).includes("SECRET"));
+  await assert.rejects(svc.publishEvidence(a.investigationId,d.evidenceId,d.revision));
+  await svc.saveEvidence(a.investigationId,d.evidenceId,{...d,description:"New"},d.revision);
+  assert.equal(getRecord(pub).description,"Original");
+  await assert.rejects(svc.saveEvidence(a.investigationId,d.evidenceId,d,d.revision));
+  const tile=(id,investigationId,evidenceId)=>({id,getFlag:(ns,k)=>ns===MODULE_ID&&k===PLACE?{investigationId,evidenceId}:null});
+  scene.tiles.contents=[tile("a",a.investigationId,d.evidenceId),tile("b",b.investigationId,other.evidenceId),{id:"manual",getFlag:()=>undefined}];
+  pub.ownership.offline=3;
+  pub.pages.contents[0].ownership.offline=2;
+  await svc.withdrawEvidence(a.investigationId,d.evidenceId);
+  assert.equal(pub.ownership.default,0);assert.equal(pub.ownership.offline,undefined);
+  assert.equal(pub.pages.contents[0].ownership.offline,undefined);
+  assert.deepEqual(scene.tiles.contents.map(x=>x.id),["b","manual"]);
+  assert.equal(pubB.ownership.default,2);assert.equal(svc.listEvidence(a.investigationId)[0].hasSnapshot,false);
+  assert.equal(svc.listEvidence(a.investigationId)[0].description,"New");
+  assert.ok(events.findIndex(e=>e[0]==="update"&&e[1]===pub.id&&e[2]===0)<events.findIndex(e=>e[0]==="clear"));
+  game.user=player;
+  assert.throws(()=>svc.listInvestigations());
+  await assert.rejects(svc.createInvestigation({name:"Unauthorized"}));
+});
