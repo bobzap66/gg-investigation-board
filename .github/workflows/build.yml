@@ -50,7 +50,7 @@ jobs:
           gh release create "$TAG" dist/module.json dist/module.zip --verify-tag --draft --title "$TAG" --notes "Review live compatibility, content rights and licensing before publishing."
 
   publish-development:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
