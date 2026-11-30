@@ -6,7 +6,8 @@
 - Explicit publication and withdrawal, revision checking, scoped cleanup primitives.
 - Basic GM manager and shortcut API.
 - v14 tile geometry helpers for the next milestone.
-- No final artwork, board scene creation, full template library, or import/export yet.
+- Board scene creation, full template library, and import/export not yet implemented.
 - Live Foundry and Forge validation pending.
 
 - Adopted MIT software license and documented original generated artwork provenance and permissions.
+- Added the original Investigator’s Study fantasy board background and preliminary theme geometry.

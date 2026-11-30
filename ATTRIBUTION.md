@@ -10,4 +10,4 @@ No proprietary adventure text, official game artwork, campaign secrets, or third
 
 ## Artwork inventory
 
-No artwork is bundled yet. Record each asset's path, origin, and processing here when added. Use original, generic fantasy imagery without adventure-specific characters, names, logos, or clue text.
+- `assets/themes/fantasy/board.webp` — The Investigator’s Study; original OpenAI-generated artwork for Greene Gaming (2026-11-30), converted to WebP at 1672 × 941. No fixed clues or slots; see the theme README and JSON for provenance and preliminary placement area.

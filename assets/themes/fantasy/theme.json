@@ -1,0 +1,15 @@
+{
+  "id": "fantasy",
+  "name": "The Investigator’s Study",
+  "background": "assets/themes/fantasy/board.webp",
+  "width": 1672,
+  "height": 941,
+  "safeArea": {
+    "x": 0.065,
+    "y": 0.075,
+    "width": 0.86,
+    "height": 0.765
+  },
+  "provenance": "OpenAI image generation for Greene Gaming, 2026-11-30; converted to WebP at native resolution",
+  "sha256": "aef433ca27ee959caa425fe99673c55e30df42a55e35a52e52b4b5e4050b67b7"
+}
