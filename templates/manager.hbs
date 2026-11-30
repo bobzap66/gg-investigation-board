@@ -42,10 +42,11 @@
       <legend>Private evidence draft</legend>
       <label>Title <input name="evidenceTitle" value="{{evidence.title}}" maxlength="160"></label>
       <label>Template <select name="templateId">{{#each templates}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{/each}}</select></label>
-      <img data-template-preview class="ggib-preview" alt="Default evidence artwork">
+      <label>Bundled artwork <select name="bundledArtwork"><option value="">Use template default</option>{{#each artworkChoices}}<option value="{{path}}">{{title}}</option>{{/each}}<option value="__custom__" disabled>Custom artwork path</option></select></label>
+      <img data-template-preview class="ggib-preview" alt="Selected evidence artwork">
       {{#each fields}}<label><span data-field-label="{{id}}">{{label}}</span><textarea name="{{id}}" rows="2">{{value}}</textarea></label>{{/each}}
       <label>Player-facing findings <textarea name="evidenceDescription" rows="5">{{evidence.description}}</textarea></label>
-      <label>Custom artwork (blank uses template) <div class="ggib-toolbar"><input name="evidenceImage" value="{{evidence.image}}"><button type="button" data-action="pickImage" data-field="evidenceImage">Browse</button></div></label>
+      <label>Artwork path (blank uses template) <div class="ggib-toolbar"><input name="evidenceImage" value="{{evidence.image}}"><button type="button" data-action="pickImage" data-field="evidenceImage">Browse</button></div></label>
       <label>GM notes — never published <textarea name="evidenceNotes" rows="4">{{evidence.gmNotes}}</textarea></label>
       <button type="button" data-action="saveEvidence">Save private draft</button>
       {{#if hasEvidence}}

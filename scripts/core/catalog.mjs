@@ -273,3 +273,40 @@ export function templateFor(id="generic"){
   return t;
 }
 export const templateImage=id=>ROOT+templateFor(id).image;
+
+// Supplemental images are alternatives, not new evidence types.
+export const supplementalArtwork = [
+  {
+    "title": "Empty Vial",
+    "path": "assets/evidence/extras/empty-vial.webp"
+  },
+  {
+    "title": "Dagger",
+    "path": "assets/evidence/extras/dagger.webp"
+  },
+  {
+    "title": "Scrap of Paper",
+    "path": "assets/evidence/extras/scrap-paper.webp"
+  },
+  {
+    "title": "Bag of Coins",
+    "path": "assets/evidence/extras/coin-pouch.webp"
+  },
+  {
+    "title": "Dwarven Witness",
+    "path": "assets/evidence/extras/witness-dwarf-male.webp"
+  },
+  {
+    "title": "Coded Message",
+    "path": "assets/evidence/extras/coded-message.webp"
+  },
+  {
+    "title": "Runed Talisman",
+    "path": "assets/evidence/extras/runed-talisman.webp"
+  },
+  {
+    "title": "Alchemical Reagent",
+    "path": "assets/evidence/extras/alchemical-reagent.webp"
+  }
+];
+export function artworkChoices(){return [...catalog.templates.map(t=>({title:t.title,path:ROOT+t.image})),...supplementalArtwork.map(a=>({title:a.title,path:ROOT+a.path}))];}

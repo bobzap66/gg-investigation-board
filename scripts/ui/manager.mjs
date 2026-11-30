@@ -1,6 +1,7 @@
 import {ROOT,MODULE_ID} from "../constants.mjs";
-import {catalog,templateFor,templateImage} from "../core/catalog.mjs";
+import {catalog,templateFor,templateImage,artworkChoices} from "../core/catalog.mjs";
 import * as service from "../core/service.mjs";
+import {safeImage} from "../core/records.mjs";
 import {requireGM} from "../core/permissions.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
@@ -26,7 +27,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     if(board?.slots?.length){const first=board.slots.find(s=>!s.occupied);if(first)first.selected=true;}
     const publicEvidence=records.filter(e=>e.published);
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,artworkChoices:artworkChoices(),board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
@@ -34,7 +35,16 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const search=this.element.querySelector("[name=gmSearch]");
     search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();for(const el of this.element.querySelectorAll(".ggib-item"))el.hidden=!el.textContent.toLowerCase().includes(q);});
     const templateSelect=this.element.querySelector("[name=templateId]");
-    const updateTemplate=()=>{const t=templateFor(templateSelect.value);for(const f of t.fields){const label=this.element.querySelector('[data-field-label="'+f.id+'"]');if(label)label.textContent=f.label;}const img=this.element.querySelector("[data-template-preview]");if(img)img.src=templateImage(t.id);};
+    const artSelect=this.element.querySelector("[name=bundledArtwork]"),artPath=this.element.querySelector("[name=evidenceImage]");
+    const updateArtwork=()=>{
+      const value=artPath?.value?.trim()??"";
+      if(artSelect)artSelect.value=!value?"":artworkChoices().some(a=>a.path===value)?value:"__custom__";
+      const img=this.element.querySelector("[data-template-preview]");
+      if(img){try{img.src=safeImage(value)||templateImage(templateSelect.value);}catch{img.removeAttribute("src");}}
+    };
+    const updateTemplate=()=>{const t=templateFor(templateSelect.value);for(const f of t.fields){const label=this.element.querySelector('[data-field-label="'+f.id+'"]');if(label)label.textContent=f.label;}updateArtwork();};
+    artSelect?.addEventListener("change",()=>{if(!artPath||artSelect.value==="__custom__")return;artPath.value=artSelect.value;this.dirty=true;updateArtwork();});
+    artPath?.addEventListener("change",updateArtwork);
     templateSelect?.addEventListener("change",()=>{this.dirty=true;updateTemplate();});
     if(templateSelect)updateTemplate();
     const select=this.element.querySelector("[name=caseSelect]");
@@ -84,7 +94,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const field=this.element.querySelector('[name="'+target.dataset.field+'"]');
     if(!field)return;
     const Picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
-    new Picker({type:"image",current:field.value,callback:path=>{field.value=path;this.dirty=true;}}).browse();
+    new Picker({type:"image",current:field.value,callback:path=>{field.value=path;this.dirty=true;field.dispatchEvent(new Event("change"));}}).browse();
   }
   static async shareBoard(){
     if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Share investigation board"},content:"<p>Make this board available in player scene navigation with the supplied public name? This does not publish private evidence or activate the scene. Other unsaved changes will be discarded.</p>",rejectClose:false}))return;

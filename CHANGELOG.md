@@ -17,3 +17,5 @@
 
 - Session-ready pass: read-only discovered evidence browser with search, artwork inspection, board navigation and fit; explicit board sharing, GM search, Publish & Place, persistent clue labels and scoped cleanup.
 - Added eight supplemental evidence illustrations without replacing original templates.
+
+- Added a bundled artwork selector with all 21 evidence images, live preview of the selected image, and preserved custom paths and template defaults.
