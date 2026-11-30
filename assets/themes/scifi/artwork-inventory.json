@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "assets/themes/scifi/board.webp",
+      "title": "Sci-Fi Investigation Board",
+      "category": "board",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "cyber_noir_evidence_board_interface.png",
+      "description": "Twelve evidence panels, six per side, central subject panel with embedded nameplate.",
+      "width": 1672,
+      "height": 941,
+      "sha256": "4e98ca36efdaf11cf391f507fc183a28e7af754f2ff3593f4d70831e3f3aaac5"
+    },
+    {
+      "path": "assets/themes/scifi/subject-frame.webp",
+      "title": "Subject display frame",
+      "category": "ui",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "cyberpunk_evidence_hub_portrait_frame.png",
+      "description": "Transparent portrait window and integrated digital nameplate.",
+      "width": 1011,
+      "height": 1362,
+      "sha256": "f240897789659defe86ce9f17404d89aea59c04c2650dec4b3e288e667f87188"
+    },
+    {
+      "path": "assets/themes/scifi/journal-pin.webp",
+      "title": "Forensic journal pin",
+      "category": "ui",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "futuristic_forensic_evidence_marker.png",
+      "description": "Transparent magnifying-glass fingerprint map marker.",
+      "width": 789,
+      "height": 1057,
+      "sha256": "7b16f39c257b1564db4611d75c226525b85f73a22e32f7b1d310492ed1ae2bd2"
+    },
+    {
+      "path": "assets/themes/scifi/module-icon.webp",
+      "title": "Sci-Fi module icon",
+      "category": "ui",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "futuristic_forensic_evidence_marker.png",
+      "description": "Square icon derived from forensic marker.",
+      "width": 512,
+      "height": 512,
+      "sha256": "cea6fa6677498943a1256a492515095b860813cb0bcd0a191037c40ee5401301"
+    },
+    {
+      "path": "assets/themes/scifi/nameplate-clip.webp",
+      "title": "Clipped display",
+      "category": "nameplate",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "sci_fi_hud_nameplate_sticker_sheet.png",
+      "description": "Blank display panel for runtime text.",
+      "width": 772,
+      "height": 322,
+      "sha256": "2a558d607291ca8b924f84f6eff9c3c04515ed641fa43dfec89d52d2cf350e83"
+    },
+    {
+      "path": "assets/themes/scifi/nameplate-simple.webp",
+      "title": "Standard display",
+      "category": "nameplate",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "sci_fi_hud_nameplate_sticker_sheet.png",
+      "description": "Blank display panel for runtime text.",
+      "width": 781,
+      "height": 291,
+      "sha256": "0b47a07347ac8a24653913e134cd667fb07002c881c4ccf086aa8550173960fe"
+    },
+    {
+      "path": "assets/themes/scifi/nameplate-hex.webp",
+      "title": "Hex display",
+      "category": "nameplate",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "sci_fi_hud_nameplate_sticker_sheet.png",
+      "description": "Blank display panel for runtime text.",
+      "width": 776,
+      "height": 259,
+      "sha256": "4ed8c435e51f4c8f8a8388391cf770ed44e8b14dae9043d911961232e2c1b1bc"
+    },
+    {
+      "path": "assets/themes/scifi/nameplate-orbital.webp",
+      "title": "Orbital display",
+      "category": "nameplate",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "sci_fi_hud_nameplate_sticker_sheet.png",
+      "description": "Blank display panel for runtime text.",
+      "width": 800,
+      "height": 273,
+      "sha256": "ace10115887113ec754fa911df60fdcf7c98778a39d86b3bd1b5a3017f8dd261"
+    },
+    {
+      "path": "assets/themes/scifi/nameplate-wide.webp",
+      "title": "Wide display",
+      "category": "nameplate",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "sci_fi_hud_nameplate_sticker_sheet.png",
+      "description": "Blank display panel for runtime text.",
+      "width": 1532,
+      "height": 278,
+      "sha256": "8668dc6ea112c3f03ca513aaecfd2f2fe11c1947f38ac950eb5346024daff0ec"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/damaged-datapad.webp",
+      "title": "Damaged Datapad",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 404,
+      "height": 371,
+      "sha256": "0741729cca663a6a41c9b09e67ff18cbd904e0cc4eb2471b758f8fcf2d8c0287"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/access-card.webp",
+      "title": "Access Card",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 417,
+      "height": 285,
+      "sha256": "c1652a1060965172622d98179a16c5bbba9e766656faa906e677ab0a263f1a10"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/map-fragment.webp",
+      "title": "Digital Map Fragment",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 388,
+      "height": 375,
+      "sha256": "8e8e9aa34d2c153f3cc03d54a6ac09ffb9ef87da07cec013b3ce6c19765da7f8"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/bagged-evidence.webp",
+      "title": "Bagged Physical Evidence",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 344,
+      "height": 392,
+      "sha256": "7c159a31bdcf34f84fc9e4ca7602f7044e962c984254a25a36080d969d3d3fa6"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/scrap-document.webp",
+      "title": "Recovered Scrap Document",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 380,
+      "height": 430,
+      "sha256": "d44a29b22957947cd54c73f0973c71017ee6551868285664ce028d5f72184983"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/sample-vial.webp",
+      "title": "Sample Vial",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 311,
+      "height": 395,
+      "sha256": "12919daac14159bb02f5fb0de8f43fb83dfc912ce9a797180c7996617c2593f3"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/circuit-fragment.webp",
+      "title": "Circuit Fragment",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 351,
+      "height": 386,
+      "sha256": "d9581f63e33dd7c1790e52627f01fe5b9bee8d0f92299ab1d1d20383932c6f10"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/drone-schematic.webp",
+      "title": "Drone Schematic",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 428,
+      "height": 367,
+      "sha256": "a90f37fc50cdb5e9e2be094ad20129e9dec1c0c26638927d272f79fb0ba4ca86"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/biometric-analysis.webp",
+      "title": "Biometric Analysis",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "worn_sci_fi_evidence_asset_grid.png",
+      "description": "Generic reusable evidence illustration.",
+      "width": 411,
+      "height": 345,
+      "sha256": "661d1b4cdc59e923be15d62141b77be7255b1f9d6f8295149cfb92b02e1d475e"
+    },
+    {
+      "path": "assets/evidence/scifi/extras/witness-cybernetic.webp",
+      "title": "Cybernetic Witness",
+      "category": "evidence",
+      "source": "OpenAI image generation for Greene Gaming, 2026-11-30",
+      "sourceImage": "cyberpunk_suspect_portrait.png",
+      "description": "Generic fictional humanoid witness portrait, with integrated frame.",
+      "width": 1086,
+      "height": 1448,
+      "sha256": "fd78d1008b94a095317506b2501de8eb16a1c8d26bc4a01898ac4d64e4474fe5"
+    }
+  ]
+}

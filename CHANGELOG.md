@@ -23,3 +23,4 @@
 - Fixed private-record validation rejecting explicit GM creator ownership; manager remains usable if another private record is blocked by unsafe permissions. No automatic ownership changes or deletion.
 
 - Fixed v14 evidence withdrawal ownership schema validation: numeric ownership maps, explicit revocation of all grants, verification before cleanup and regression coverage for republishing.
+- Imported 19 new Sci-Fi theme assets and 12 reusable MIMC evidence illustrations with template metadata. Runtime theme integration pending.
