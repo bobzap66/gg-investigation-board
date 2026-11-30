@@ -89,7 +89,63 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.equal(svc.listEvidence(imported.investigationId)[0].description,"Other");
   assert.notEqual(svc.listEvidence(imported.investigationId)[0].evidenceId,other.evidenceId);
   assert.equal(pubB.ownership.default,2);
+  // Test private plans with no scene, then create a simulated Foundry board.
+  const planned=await svc.createInvestigation({name:"Planned case",gmNotes:"secret case"});
+  const pc=planned.investigationId,clue=await svc.saveEvidence(pc,null,{title:"Reserved clue",gmNotes:"secret clue"});
+  const later=await svc.saveEvidence(pc,null,{title:"Later clue"});
+  await svc.assignPrivatePosition(pc,"slot-1",clue.evidenceId);
+  await svc.assignPrivatePosition(pc,"slot-2",later.evidenceId);
+  await svc.savePrivateSubject(pc,{name:"Secret subject"});
+  assert.equal(svc.boardStatus(pc).slots[0].reserved,true);
+  assert.equal(svc.boardStatus(pc).sceneId,null);
+  assert.equal(svc.getInvestigation(pc).board.subject,undefined);
+  assert.equal(svc.listEvidence(pc).every(e=>!e.published),true);
+  await assert.rejects(svc.assignPrivatePosition(pc,"slot-99",clue.evidenceId));
+  await assert.rejects(svc.assignPrivatePosition(pc,"slot-3",other.evidenceId));
+  const prepared=svc.exportCasePackage(pc);
+  assert.equal(prepared.board.placements.length,2);
+  assert.equal(prepared.board.subject.name,"Secret subject");
+  const importedPlan=await svc.importCasePackage(prepared);
+  assert.equal(svc.boardStatus(importedPlan.investigationId).slots[0].reserved,true);
+  assert.notEqual(svc.boardStatus(importedPlan.investigationId).slots[0].plannedEvidenceId,clue.evidenceId);
+  const publishedBeforeScene=await svc.publishEvidence(pc,clue.evidenceId,clue.revision);
+  assert.equal(publishedBeforeScene.ownership.default,2);
+  assert.ok(!JSON.stringify(getRecord(publishedBeforeScene)).includes("secret"));
+  globalThis.Image=class{set src(value){this.naturalWidth=100;this.naturalHeight=100;queueMicrotask(()=>this.onload());}};
+  foundry.documents.Scene={create:async data=>{
+    const sc={...data,id:"board-test",initialLevel:{id:"level",elevation:{bottom:0}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
+      getFlag(ns,k){return this.flags?.[ns]?.[k];},
+      getDimensions(){return {sceneX:0,sceneY:0,sceneWidth:1672,sceneHeight:941};},
+      async createEmbeddedDocuments(type,items){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];for(const item of items)col.contents.push({...structuredClone(item),id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];}});},
+      async deleteEmbeddedDocuments(type,ids){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];col.contents=col.contents.filter(x=>!ids.includes(x.id));}
+    };game.scenes.contents.push(sc);return sc;
+  }};
+  const sc=await svc.createBoard(pc);
+  const placed=()=>sc.tiles.contents.map(x=>x.getFlag(MODULE_ID,PLACE)?.evidenceId).filter(Boolean);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.ok(!JSON.stringify(sc).includes("Secret subject"));
+  await svc.repairBoard(pc);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  await assert.rejects(svc.assignPrivatePosition(pc,"slot-1",later.evidenceId));
+  await assert.rejects(svc.placeEvidence(pc,"slot-2",clue.evidenceId));
+  await svc.publishEvidence(pc,later.evidenceId,later.revision);
+  assert.deepEqual(new Set(placed()),new Set([clue.evidenceId,later.evidenceId]));
+  await svc.withdrawEvidence(pc,later.evidenceId);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.equal(svc.boardStatus(pc).slots[1].reserved,true);
+  await svc.publishEvidence(pc,later.evidenceId,later.revision);
+  assert.ok(placed().includes(later.evidenceId));
+  await svc.clearPlacement(pc,"slot-2");
+  await svc.repairBoard(pc);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.equal(svc.boardStatus(pc).slots[1].reserved,false);
+  assert.equal(svc.listEvidence(pc).find(e=>e.evidenceId===later.evidenceId).published,true);
+  await svc.clearPrivatePosition(pc,"slot-1");
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  await svc.setSubject(pc,{name:"Public subject"});
+  assert.ok(sc.drawings.contents.some(x=>x.text==="Public subject"));
   game.user=player;
+  await assert.rejects(svc.assignPrivatePosition(pc,"slot-3",clue.evidenceId));
   assert.throws(()=>svc.listInvestigations());
   await assert.rejects(svc.createInvestigation({name:"Unauthorized"}));
 });

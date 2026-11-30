@@ -8,13 +8,20 @@ export function installSubjectTextStyle(DrawingClass=globalThis.CONFIG?.Drawing?
   if(base.ggibSubjectStyle)return true;
   function wrapped(...args){
     const style=base.apply(this,args);
-    if(this.document?.getFlag?.(MODULE_ID,PLACE)?.slot!=="subject")return style;
-    if("strokeThickness" in style)style.strokeThickness=0;
-    if("stroke" in style)style.stroke=null;
-    style.dropShadow=false;
-    style.fill="#24180e";
-    style.fontWeight="bold";
-    return style;
+    if(!style||this.document?.getFlag?.(MODULE_ID,PLACE)?.slot!=="subject")return style;
+    try{
+      const major=Number(String(globalThis.PIXI?.VERSION??"7").split(".")[0])||7;
+      // PIXI v7 requires a valid stroke color, even when its thickness is zero.
+      // Do not assign null: the color parser may throw and prevent text drawing.
+      if(major>=8)style.stroke={color:"#24180e",width:0};
+      else style.strokeThickness=0;
+      style.dropShadow=false;
+      // Keep the native fill, weight and remaining text style intact.
+      return style;
+    }catch(error){
+      console.warn(MODULE_ID,"Subject text styling unavailable; using native text style.",error);
+      return base.apply(this,args);
+    }
   }
   wrapped.ggibSubjectStyle=true;proto._getTextStyle=wrapped;return true;
 }

@@ -28,11 +28,17 @@
     <label>Position <select name="boardSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
     <label>Published evidence <select name="boardEvidence">{{#each publicEvidence}}<option value="{{evidenceId}}">{{title}}</option>{{else}}<option value="">No published evidence</option>{{/each}}</select></label>
     <div class="ggib-toolbar"><button type="button" data-action="place">Place evidence</button><button type="button" data-action="clearPlacement">Clear position only</button></div>
-    <label>Public subject name <input name="subjectName" value="{{board.subject.name}}"></label>
-    <label>Public subject artwork <div class="ggib-toolbar"><input name="subjectImage" value="{{board.subject.image}}"><button type="button" data-action="pickImage" data-field="subjectImage">Browse</button></div></label>
-    <button type="button" data-action="setSubject">Apply public subject (blank to clear)</button>
     {{else}}<button type="button" data-action="createBoard">Create fantasy board</button>{{/if}}
-    <p class="ggib-hint">Activate the board manually in Foundry. Clearing a position does not withdraw the journal.</p>
+    <p class="ggib-hint">Activate the board manually in Foundry. Clearing a board position removes its reservation, not the journal.</p>
+    <h3>Private board preparation</h3>
+    <label>Position <select name="planSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+    <label>Evidence draft <select name="planEvidence">{{#each plannedEvidence}}<option value="{{evidenceId}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{else}}<option value="">No drafts</option>{{/each}}</select></label>
+    <div class="ggib-toolbar"><button type="button" data-action="assignPosition">Reserve position privately</button><button type="button" data-action="clearPositionPlan">Remove reservation only</button></div>
+    <p class="ggib-hint">Reservations never create hidden tiles. Publishing a reserved draft places it automatically when a board exists. For already published clues, use Repair Board to apply new reservations. Removing a reservation does not clear a displayed clue.</p>
+    <label>Subject name (private preparation) <input name="subjectName" value="{{board.plannedSubject.name}}"></label>
+    <label>Subject artwork <div class="ggib-toolbar"><input name="subjectImage" value="{{board.plannedSubject.image}}"><button type="button" data-action="pickImage" data-field="subjectImage">Browse</button></div></label>
+    <button type="button" data-action="saveSubjectPlan">Save subject privately</button>
+    {{#if board.sceneId}}<button type="button" data-action="setSubject">Apply public subject (blank to clear)</button>{{/if}}
   </fieldset>
   <div class="ggib-columns">
     <aside class="ggib-list"><h3>Evidence library</h3><input name="gmSearch" placeholder="Filter drafts" aria-label="Filter drafts">
@@ -59,7 +65,7 @@
         {{#if evidence.hasSnapshot}}
           {{#if evidence.published}}<button type="button" data-action="openJournal">Open published journal</button>{{/if}}
           <button type="button" class="ggib-danger" data-action="withdraw">Withdraw evidence</button>
-        {{else}}<button type="button" data-action="publish">Publish saved draft</button>{{#if board.sceneId}}<button type="button" data-action="publishAndPlace">Publish &amp; place in selected position</button>{{/if}}{{/if}}
+        {{else}}<button type="button" data-action="publish">{{#if selectedPlanCount}}Publish &amp; reveal reserved positions{{else}}Publish saved draft{{/if}}</button>{{#if board.sceneId}}{{#unless selectedPlanCount}}<button type="button" data-action="publishAndPlace">Publish &amp; place in selected position</button>{{/unless}}{{/if}}{{/if}}
       {{/if}}
       <p class="ggib-hint">Draft edits do not change published snapshots. Published evidence can be placed on the board.</p>
     </fieldset>

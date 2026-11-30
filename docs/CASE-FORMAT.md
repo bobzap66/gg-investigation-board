@@ -1,5 +1,5 @@
 # Portable investigations (format v1, development)
-This is an adventure-preparation format, not a complete campaign backup. All imports create a new private case with fresh IDs and private drafts; no scene, public journals, or access grants are created. Placement and subject plans are stored privately for later UI integration.
+This is an adventure-preparation format, not a complete campaign backup. All imports create a new private case with fresh IDs and private drafts; no scene, public journals, or access grants are created. Placement and subject plans are stored privately. Publishing reserved evidence projects it onto an existing scene; creating or repairing a board applies pending published reservations. Subject plans require explicit Apply public subject. Clearing a visible slot clears its reservation; withdrawal preserves the reservation.
 JSON is UTF-8; max 8 MiB, 500 evidence entries. Only the documented keys are accepted. Images are paths or HTTP(S) URLs, not embedded files; custom images must already be available in the target world. No artwork is uploaded or fetched during import. Do not distribute files with copyrighted assets or private GM notes unintentionally.
 ```json
 {

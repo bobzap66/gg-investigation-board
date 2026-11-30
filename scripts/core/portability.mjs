@@ -52,6 +52,6 @@ export function encodeCasePackage(record,drafts){
     if(!keys.has(p.evidenceId))throw Error("Board references unavailable evidence.");
     bySlot.set(p.slot,{slot:p.slot,evidenceKey:keys.get(p.evidenceId)});
   }
-  const subject=b.subject??b.plannedSubject??{};
+  const subject=b.plannedSubject??b.subject??{};
   return validateCasePackage({format:FORMAT,version:FORMAT_VERSION,case:normalizeCase(record),evidence,board:{themeId:b.themeId??"fantasy",layoutId:b.layoutId??"standard",subject:{name:subject.name??"",image:subject.image??""},placements:[...bySlot.values()]}});
 }

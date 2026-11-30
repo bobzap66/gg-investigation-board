@@ -9,7 +9,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
@@ -29,8 +29,10 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const board=current?service.boardStatus(this.caseId):null;
     if(board?.slots?.length){const first=board.slots.find(s=>!s.occupied);if(first)first.selected=true;}
     const publicEvidence=records.filter(e=>e.published);
+    const plannedEvidence=records.map(e=>({...e,selected:e.evidenceId===this.evidenceId}));
+    const selectedPlanCount=(current?.board?.plannedPlacements??[]).filter(p=>p.evidenceId===this.evidenceId).length;
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,plannedEvidence,selectedPlanCount,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
@@ -72,7 +74,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     let data;
     try{data=parseCasePackage(await file.text());}catch(e){ui.notifications.error("Invalid investigation JSON: "+e.message);return;}
     const paths=new Set([data.board.subject.image,...data.evidence.map(e=>e.image)].filter(p=>p&&!p.startsWith(ROOT)));
-    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions; "+paths.size+" external artwork references. Custom assets must already exist in this world.</p><p>A new private case will be created. No existing records will be overwritten and nothing will be published. Plans are stored privately for later use.</p>",rejectClose:false}))return;
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions; "+paths.size+" external artwork references. Custom assets must already exist in this world.</p><p>A new private case will be created. No existing records will be overwritten and nothing will be published. Reservations are private; subject must be explicitly applied.</p>",rejectClose:false}))return;
     await this.run(async()=>{const c=await service.importCasePackage(data);this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation imported.");});
   }
   static async exportCase(){
@@ -102,7 +104,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   }
   static async publish(){
     if(this.dirty){ui.notifications.warn("Save or discard edits before publication.");return;}
-    await this.run(async()=>{await service.publishEvidence(this.caseId,this.evidenceId,this.evidenceRevision);ui.notifications.info("Evidence published.");});
+    await this.run(async()=>{await service.publishEvidence(this.caseId,this.evidenceId,this.evidenceRevision);ui.notifications.info("Evidence published; reserved positions applied if a board exists.");},{keepOnError:false});
   }
   static async withdraw(){
     if(!await this.discard())return;
@@ -110,6 +112,15 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     await this.run(async()=>{await service.withdrawEvidence(this.caseId,this.evidenceId);ui.notifications.info("Evidence withdrawn.");});
   }
   static async openJournal(){if(this.dirty){ui.notifications.warn("Save or discard changes first.");return;}await this.run(()=>service.openPublished(this.caseId,this.evidenceId));}
+  static async assignPosition(){if(!await this.discard())return;await this.run(async()=>{
+    await service.assignPrivatePosition(this.caseId,this.value("planSlot"),this.value("planEvidence"));
+    ui.notifications.info("Private position reserved. No scene objects created.");
+  });}
+  static async clearPositionPlan(){if(!await this.discard())return;await this.run(()=>service.clearPrivatePosition(this.caseId,this.value("planSlot")));}
+  static async saveSubjectPlan(){if(!await this.discard())return;await this.run(async()=>{
+    await service.savePrivateSubject(this.caseId,{name:this.value("subjectName"),image:this.value("subjectImage")});
+    ui.notifications.info("Subject saved privately.");
+  });}
   static async createBoard(){if(!await this.discard())return;await this.run(async()=>{await service.createBoard(this.caseId);ui.notifications.info("Investigation board created. Activate manually for players.");});}
   static async viewBoard(){if(this.dirty){ui.notifications.warn("Save or discard edits first.");return;}await this.run(()=>service.viewBoard(this.caseId));}
   static async place(){if(!await this.discard())return;await this.run(()=>service.placeEvidence(this.caseId,this.value("boardSlot"),this.value("boardEvidence")));}

@@ -86,7 +86,7 @@ export async function saveEvidence(caseId,evidenceId,raw,expected){return exclus
   const entry=draftDoc(caseId,evidenceId),old=getRecord(entry);checkRevision(old,expected);
   return getRecord(await updatePrivate(entry,draftData(caseId,evidenceId,raw,old.revision+1)));
 });}
-export async function publishEvidence(caseId,evidenceId,expected){return exclusive(async()=>{
+async function publishCore(caseId,evidenceId,expected){
   const draft=getRecord(draftDoc(caseId,evidenceId));
   checkRevision(draft,expected);
   if(matchingSnapshots(entries(),caseId,evidenceId).length)throw Error("A snapshot already exists. Withdraw it first.");
@@ -94,6 +94,16 @@ export async function publishEvidence(caseId,evidenceId,expected){return exclusi
   // Create all pages while private; grant player access only to the whitelisted snapshot.
   if(matchingSnapshots(entries(),caseId,evidenceId).length!==1)throw Error("Conflicting publications. Withdraw before retrying.");
   await entry.update({"ownership.default":LEVEL.observer});
+  return entry;
+}
+export async function publishEvidence(caseId,evidenceId,expected){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  const plans=(state.board.plannedPlacements??[]).filter(p=>p.evidenceId===evidenceId);
+  if(scene)for(const p of plans)validatePlan(state.board,p.slot,evidenceId);
+  const entry=await publishCore(caseId,evidenceId,expected);
+  if(scene&&plans.length){
+    try{await projectPlans(c,scene,plans,entry);}catch(e){throw Error("Evidence published; planned placement incomplete. Repair Board to retry. "+e.message);}
+  }
   return entry;
 });}
 export async function withdrawEvidence(caseId,evidenceId){return exclusive(async()=>{
@@ -120,7 +130,10 @@ function boardScene(caseId){caseDoc(caseId);return resolveBoard(game.scenes.cont
 export function boardStatus(caseId){
   requireGM();const c=getRecord(caseDoc(caseId)),scene=boardScene(caseId),layout=getLayout(c.board.layoutId);
   const records=listEvidence(caseId);
-  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:scene?.navName||scene?.name||"",slots:layout.slots.map((s,i)=>{const p=c.board.placements?.find(x=>x.slot===s.id);return {id:s.id,occupied:!!p,label:"Position "+(i+1)+(p?" — "+(records.find(r=>r.evidenceId===p.evidenceId)?.title??"missing evidence"):" — empty")};}),subject:c.board.subject??{}};
+  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:scene?.navName||scene?.name||"",slots:layout.slots.map((s,i)=>{
+    const p=c.board.placements?.find(x=>x.slot===s.id),plan=c.board.plannedPlacements?.find(x=>x.slot===s.id),chosen=p??plan;
+    return {id:s.id,occupied:!!chosen,reserved:!!plan,plannedEvidenceId:plan?.evidenceId??"",label:"Position "+(i+1)+(chosen?" — "+(p?"":"Reserved: ")+(records.find(r=>r.evidenceId===chosen.evidenceId)?.title??"missing evidence"):" — empty")+(p&&plan?" (reserved)":"")};
+  }),subject:c.board.subject??{},plannedSubject:c.board.plannedSubject??c.board.subject??{}};
 }
 async function saveBoard(entry,board){
   const old=getRecord(entry);
@@ -132,6 +145,7 @@ export async function createBoard(caseId){return exclusive(async()=>{
   if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId));
   if(!scene)throw Error("Could not create board.");
   if(state.board.sceneId!==scene.id)await saveBoard(entry,{...state.board,sceneId:scene.id});
+  await projectPendingPlans(entry,scene);
   return scene;
 });}
 export async function viewBoard(caseId){
@@ -143,33 +157,79 @@ function publishedEntry(caseId,evidenceId){
   return entry;
 }
 function renderRecord(entry){const record=getRecord(entry);return {...record,image:record.image||templateImage(record.templateId??"generic")};}
+function validateSlot(board,slot){if(!getLayout(board.layoutId).slots.some(s=>s.id===slot))throw Error("Invalid evidence position.");}
+function validatePlan(board,slot,evidenceId){
+  validateSlot(board,slot);
+  const p=board.placements?.find(x=>x.slot===slot);
+  if(p&&p.evidenceId!==evidenceId)throw Error("Position contains another clue. Clear the board position first.");
+}
+function validateManual(board,slot,evidenceId){
+  validateSlot(board,slot);
+  const p=board.plannedPlacements?.find(x=>x.slot===slot);
+  if(p&&p.evidenceId!==evidenceId)throw Error("Position reserved for another clue. Clear the private assignment first.");
+}
+export async function assignPrivatePosition(caseId,slot,evidenceId){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c);
+  draftDoc(caseId,evidenceId);validatePlan(state.board,slot,evidenceId);
+  await saveBoard(c,{...state.board,plannedPlacements:[...(state.board.plannedPlacements??[]).filter(p=>p.slot!==slot),{slot,evidenceId}]});
+});}
+export async function clearPrivatePosition(caseId,slot){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c);validateSlot(state.board,slot);
+  await saveBoard(c,{...state.board,plannedPlacements:(state.board.plannedPlacements??[]).filter(p=>p.slot!==slot)});
+});}
+async function projectPlans(c,scene,plans,pub){
+  if(!isPublished(pub,players()))throw Error("Only published evidence can be placed.");
+  const state=getRecord(c),evidenceId=getRecord(pub).evidenceId;
+  for(const p of plans){validatePlan(state.board,p.slot,evidenceId);validateManual(state.board,p.slot,evidenceId);}
+  const slots=new Set(plans.map(p=>p.slot));
+  // Save all intended placements before rendering, so repair can retry any failure.
+  await saveBoard(c,{...state.board,placements:[...(state.board.placements??[]).filter(p=>!slots.has(p.slot)),...plans.map(p=>({slot:p.slot,evidenceId}))]});
+  for(const p of plans)await renderEvidence(scene,state.investigationId,p.slot,pub,renderRecord(pub),state.board.layoutId);
+}
+async function projectPendingPlans(c,scene){
+  const state=getRecord(c);
+  const pending=(state.board.plannedPlacements??[]).filter(p=>!state.board.placements?.some(x=>x.slot===p.slot));
+  for(const evidenceId of new Set(pending.map(p=>p.evidenceId))){
+    let pub;
+    try{draftDoc(state.investigationId,evidenceId);pub=publishedEntry(state.investigationId,evidenceId);}catch{continue;}
+    await projectPlans(c,scene,pending.filter(p=>p.evidenceId===evidenceId),pub);
+  }
+}
+async function placeCore(c,scene,slot,evidenceId,pub){
+  const state=getRecord(c);validateManual(state.board,slot,evidenceId);
+  await saveBoard(c,{...state.board,placements:[...(state.board.placements??[]).filter(p=>p.slot!==slot),{slot,evidenceId}]});
+  await renderEvidence(scene,state.investigationId,slot,pub,renderRecord(pub),state.board.layoutId);
+}
 export async function placeEvidence(caseId,slot,evidenceId){return exclusive(async()=>{
-  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  const c=caseDoc(caseId),scene=boardScene(caseId);
   if(!scene)throw Error("Create a board first.");
   draftDoc(caseId,evidenceId);
-  if(!getLayout(state.board.layoutId).slots.some(s=>s.id===slot))throw Error("Invalid evidence position.");
-  const pub=publishedEntry(caseId,evidenceId);
-  // Store intended projection first so repair can recover interrupted scene writes.
-  await saveBoard(c,{...state.board,placements:[...(state.board.placements??[]).filter(p=>p.slot!==slot),{slot,evidenceId}]});
-  await renderEvidence(scene,caseId,slot,pub,renderRecord(pub),state.board.layoutId);
+  await placeCore(c,scene,slot,evidenceId,publishedEntry(caseId,evidenceId));
 });}
 export async function clearPlacement(caseId,slot){return exclusive(async()=>{
   const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
   if(!scene)throw Error("Create a board first.");
   if(!getLayout(state.board.layoutId).slots.some(s=>s.id===slot))throw Error("Invalid evidence position.");
-  await saveBoard(c,{...state.board,placements:(state.board.placements??[]).filter(p=>p.slot!==slot)});
+  await saveBoard(c,{...state.board,placements:(state.board.placements??[]).filter(p=>p.slot!==slot),plannedPlacements:(state.board.plannedPlacements??[]).filter(p=>p.slot!==slot)});
   await clearRegion(scene,caseId,slot);
+});}
+function normalizeSubject(raw){return {name:String(raw.name??"").trim().slice(0,80),image:safeImage(raw.image)};}
+export async function savePrivateSubject(caseId,raw){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c);
+  await saveBoard(c,{...state.board,plannedSubject:normalizeSubject(raw)});
 });}
 export async function setSubject(caseId,raw){return exclusive(async()=>{
   const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
   if(!scene)throw Error("Create a board first.");
-  const subject={name:String(raw.name??"").trim().slice(0,80),image:safeImage(raw.image)};
-  await saveBoard(c,{...state.board,subject});
+  const subject=normalizeSubject(raw);
+  await saveBoard(c,{...state.board,subject,plannedSubject:subject});
   await renderSubject(scene,caseId,subject,state.board.layoutId);
 });}
 export async function repairBoard(caseId){return exclusive(async()=>{
-  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  const c=caseDoc(caseId),scene=boardScene(caseId);
   if(!scene)throw Error("Create a board first.");
+  await projectPendingPlans(c,scene);
+  const state=getRecord(c);
   let count=0,skipped=0;
   for(const slot of getLayout(state.board.layoutId).slots){
     const p=state.board.placements?.find(x=>x.slot===slot.id);
@@ -189,14 +249,14 @@ export async function shareBoard(caseId,rawName){return exclusive(async()=>{
   if(!name)throw Error("Enter a player-facing board name.");
   await scene.update({name,navName:name,navigation:true,"ownership.default":LEVEL.observer});
 });}
-export async function publishAndPlace(caseId,slot,evidenceId,expected){
-  // Validate all references first. If scene rendering fails, retain the published journal and intended placement for repair.
-  requireWriter();const c=getRecord(caseDoc(caseId));
-  if(!boardScene(caseId))throw Error("Create a board first.");
-  if(!getLayout(c.board.layoutId).slots.some(s=>s.id===slot))throw Error("Choose a valid position.");
-  await publishEvidence(caseId,evidenceId,expected);
-  try{await placeEvidence(caseId,slot,evidenceId);}catch(e){throw Error("Evidence published; placement incomplete. Refresh and repair or place manually. "+e.message);}
-}
+export async function publishAndPlace(caseId,slot,evidenceId,expected){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  if(state.board.plannedPlacements?.some(p=>p.evidenceId===evidenceId))throw Error("This clue has private assignments. Use Publish saved draft or clear the assignments first.");
+  validateManual(state.board,slot,evidenceId);
+  const entry=await publishCore(caseId,evidenceId,expected);
+  try{await placeCore(c,scene,slot,evidenceId,entry);}catch(e){throw Error("Evidence published; placement incomplete. Refresh and repair or place manually. "+e.message);}
+});}
 
 export function exportCasePackage(caseId){
   requireGM();const c=getRecord(caseDoc(caseId));
