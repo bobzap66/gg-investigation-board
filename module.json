@@ -2,7 +2,7 @@
   "id": "gg-investigation-board",
   "title": "Greene Gaming — Investigation Board (Development)",
   "description": "TEST BUILD — not live-tested. System-agnostic investigation management with private evidence preparation and controlled publication.",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "authors": [
     {
       "name": "Greene Gaming",
@@ -15,7 +15,7 @@
   },
   "url": "https://github.com/bobzap66/gg-investigation-board",
   "manifest": "https://raw.githubusercontent.com/bobzap66/gg-investigation-board/dev-release/module.json",
-  "download": "https://raw.githubusercontent.com/bobzap66/gg-investigation-board/dev-release/packages/0.1.9/module.zip",
+  "download": "https://raw.githubusercontent.com/bobzap66/gg-investigation-board/dev-release/packages/0.1.10/module.zip",
   "readme": "https://github.com/bobzap66/gg-investigation-board#readme",
   "bugs": "https://github.com/bobzap66/gg-investigation-board/issues",
   "esmodules": [
