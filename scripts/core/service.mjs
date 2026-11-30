@@ -1,4 +1,5 @@
 import {validateCasePackage,encodeCasePackage} from "./portability.mjs";
+import {collectArtworkReferences,checkArtwork} from "./artwork-diagnostic.mjs";
 import {encodeBackup,validateBackup,isBackup,privatePreparation,playerRecordHTML} from "./backup.mjs";
 import {MODULE_ID,FLAG,KINDS,LEVEL,PLACE} from "../constants.mjs";
 import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
@@ -302,6 +303,14 @@ export async function publishAndPlace(caseId,slot,evidenceId,expected){return ex
   try{await placeCore(c,scene,slot,evidenceId,entry);}catch(e){throw Error("Evidence published; placement incomplete. Refresh and repair or place manually. "+e.message);}
 });}
 
+export async function diagnoseArtwork(caseId,options={}){
+  requireGM();
+  const c=getRecord(caseDoc(caseId));
+  const allDrafts=byCase(entries(),caseId,KINDS.draft),drafts=allDrafts.filter(isSafePrivate).map(getRecord);
+  const allSnapshots=byCase(entries(),caseId,KINDS.snapshot),snapshots=allSnapshots.filter(d=>isPublished(d,players())).map(getRecord);
+  const result=await checkArtwork(collectArtworkReferences(c,drafts,snapshots),options);
+  return {...result,excluded:allDrafts.length-drafts.length+allSnapshots.length-snapshots.length};
+}
 export function exportCasePackage(caseId){
   requireGM();const c=getRecord(caseDoc(caseId));
   const drafts=byCase(entries(),caseId,KINDS.draft).map(d=>getRecord(privateDocument(d)));

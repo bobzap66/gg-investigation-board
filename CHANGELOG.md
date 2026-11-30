@@ -24,3 +24,9 @@
 
 - Fixed v14 evidence withdrawal ownership schema validation: numeric ownership maps, explicit revocation of all grants, verification before cleanup and regression coverage for republishing.
 - Imported 19 new Sci-Fi theme assets and 12 reusable MIMC evidence illustrations with template metadata. Runtime theme integration pending.
+
+## 0.2.0 candidate (unreleased)
+- Private position and subject planning; publication applies reserved positions. Permanent scoped deletion, archive/restore, duplication and case-aware scene names.
+- Per-case Fantasy/Sci-Fi themes with twelve slots each, 25 evidence templates and 43 evidence artwork choices. Theme switching keeps journals and permissions intact.
+- Validated JSON/ZIP preparation packages, embedded custom images and path remapping. Full managed progress backups preserve exact stale snapshots; explicit restore required. Player-safe text-only HTML export.
+- Four-tab manager and read-only artwork diagnostics. Live testing and release approval pending.
