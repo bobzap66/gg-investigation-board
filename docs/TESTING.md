@@ -19,3 +19,8 @@ Use disposable cases. Export any preparation you want to keep. The module has no
 - Delete a case containing private and published clues and its inactive generated board. Confirm unrelated scenes, shared folders, other cases and image files remain.
 - Add a manual tile, token or unrelated drawing to a test board; case deletion must be blocked. Activate a test board; deletion must be blocked until another scene is active. Manually link a separate map note to a target journal; deletion must be blocked until it is removed or relinked.
 - Change a case or target document during preview; the confirmation must be rejected if the plan changes. Restore ownership of any blocked private records before retrying. On interruption, refresh and review the remaining documents rather than assuming rollback.
+
+## Case management and scene naming
+- Create a private board, verify case-specific scene name and neutral navigation name. Rename the case; verify private scene name updates. Share with an explicit spoiler-safe public name; verify later private renaming does not reveal the private title. Native scene names are visible once accessible, including direct activation: use a spoiler-safe case title or share with an explicit safe name before activation.
+- Archive a case with published clues. It disappears from the default GM selector, but player access is unchanged. Enable Show archived investigations and restore it. Verify persistence after reload.
+- Duplicate an active or archived case. Verify fresh IDs, copied draft fields, private subject and reservations, no scene or published snapshots, and unchanged original. Create the new board and publish test evidence independently.

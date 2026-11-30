@@ -6,8 +6,12 @@ import {fitImage,rectPixels,topLeftTexture} from "./geometry.mjs";
 export const BOARD="boardInvestigation";
 const flag=(caseId,slot,extra={})=>({[MODULE_ID]:{[PLACE]:{investigationId:caseId,slot,...extra}}});
 const themePath=name=>ROOT+"assets/themes/fantasy/"+name;
-export function makeBoardData(caseId){
-  return {name:"Investigation Board",navigation:false,ownership:{default:0},active:false,width:theme.width,height:theme.height,padding:0,tokenVision:false,grid:{type:0,size:100,distance:5,units:"ft"},backgroundColor:"#50331d",levels:[{name:"Main",elevation:{bottom:0,top:100},background:{src:ROOT+theme.background}}],flags:{[MODULE_ID]:{[BOARD]:caseId}}};
+export function boardSceneName(name){
+  const label=String(name??"").trim().replace(/^Investigation Board — /,"").slice(0,100);
+  return label&&label!=="Investigation Board"?"Investigation Board — "+label:"Investigation Board";
+}
+export function makeBoardData(caseId,caseName=""){
+  return {name:boardSceneName(caseName),navName:"Investigation Board",navigation:false,ownership:{default:0},active:false,width:theme.width,height:theme.height,padding:0,tokenVision:false,grid:{type:0,size:100,distance:5,units:"ft"},backgroundColor:"#50331d",levels:[{name:"Main",elevation:{bottom:0,top:100},background:{src:ROOT+theme.background}}],flags:{[MODULE_ID]:{[BOARD]:caseId}}};
 }
 export function resolveBoard(scenes,caseId){
   const matches=Array.from(scenes).filter(s=>s.getFlag?.(MODULE_ID,BOARD)===caseId);

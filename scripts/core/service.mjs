@@ -7,7 +7,7 @@ import {ROOT} from "../constants.mjs";
 import {safeImage} from "./records.mjs";
 import {templateImage} from "./catalog.mjs";
 import {getLayout} from "../board/layouts.mjs";
-import {BOARD,makeBoardData,resolveBoard,clearRegion,renderEvidence,renderSubject} from "../board/scene.mjs";
+import {BOARD,boardSceneName,makeBoardData,resolveBoard,clearRegion,renderEvidence,renderSubject} from "../board/scene.mjs";
 let busy=false;
 const entries=()=>game.journal.contents;
 const players=()=>game.users.contents.filter(u=>!u.isGM);
@@ -56,10 +56,17 @@ async function updatePrivate(entry,record){
 function checkRevision(record,expected){
   if(record.revision!==expected)throw Error("This record has changed. Refresh before saving.");
 }
-export function listInvestigations(){
+export function listInvestigations({includeArchived=false}={}){
   requireGM();
-  return entries().filter(d=>getRecord(d)?.kind===KINDS.case&&isSafePrivate(d)).map(d=>getRecord(d)).sort((a,b)=>a.name.localeCompare(b.name));
+  return entries().filter(d=>getRecord(d)?.kind===KINDS.case&&isSafePrivate(d)).map(d=>getRecord(d)).filter(c=>includeArchived||c.archived!==true).sort((a,b)=>a.name.localeCompare(b.name));
 }
+export async function setInvestigationArchived(id,archived,expected){return exclusive(async()=>{
+  const entry=caseDoc(id),record=getRecord(entry);checkRevision(record,expected);
+  if(typeof archived!=="boolean")throw Error("Archive state must be true or false.");
+  if((record.archived===true)===archived)return record;
+  await entry.update({["flags."+MODULE_ID+"."+FLAG]:{...record,archived,revision:record.revision+1}});
+  return getRecord(entry);
+});}
 // Never expose or modify blocked records; let the GM open the remaining manager.
 export function blockedPrivateRecords(){
   requireGM();
@@ -78,7 +85,9 @@ export function listEvidence(caseId){
 export async function createInvestigation(raw){return exclusive(async()=>getRecord(await create(caseData(newId(),raw),"Private records")));}
 export async function saveInvestigation(id,raw,expected){return exclusive(async()=>{
   const entry=caseDoc(id), old=getRecord(entry);checkRevision(old,expected);
-  return getRecord(await updatePrivate(entry,caseData(id,raw,old)));
+  const record=getRecord(await updatePrivate(entry,caseData(id,raw,old)));
+  try{const scene=boardScene(id);if(scene)await syncBoardName(scene,record);}catch(e){console.warn(MODULE_ID,"Case saved; board name could not be synchronized.",e);return {...record,boardNameWarning:true};}
+  return record;
 });}
 export async function saveEvidence(caseId,evidenceId,raw,expected){return exclusive(async()=>{
   caseDoc(caseId);
@@ -127,10 +136,26 @@ export async function openPublished(caseId,evidenceId){
 }
 
 function boardScene(caseId){caseDoc(caseId);return resolveBoard(game.scenes.contents,caseId);}
+// Native Scene.name is not a GM-only field. Preserve the public name for shared scenes.
+function potentiallyPublic(scene){
+  const gmIds=new Set(gms().map(u=>u.id));
+  return !!(scene.active||scene.navigation||Object.entries(scene.ownership??{}).some(([id,n])=>n>LEVEL.none&&(id==="default"||!gmIds.has(id))));
+}
+function boardPublicName(scene){
+  return scene?.navName|| (scene&&potentiallyPublic(scene)?scene.name:"Investigation Board") || "Investigation Board";
+}
+async function syncBoardName(scene,record){
+  const publicName=boardPublicName(scene);
+  const name=boardSceneName(potentiallyPublic(scene)?publicName:record.name);
+  const patch={};
+  if(scene.name!==name)patch.name=name;
+  if(!scene.navName)patch.navName=publicName;
+  if(Object.keys(patch).length)await scene.update(patch);
+}
 export function boardStatus(caseId){
   requireGM();const c=getRecord(caseDoc(caseId)),scene=boardScene(caseId),layout=getLayout(c.board.layoutId);
   const records=listEvidence(caseId);
-  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:scene?.navName||scene?.name||"",slots:layout.slots.map((s,i)=>{
+  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:boardPublicName(scene),sceneName:scene?.name??"",slots:layout.slots.map((s,i)=>{
     const p=c.board.placements?.find(x=>x.slot===s.id),plan=c.board.plannedPlacements?.find(x=>x.slot===s.id),chosen=p??plan;
     return {id:s.id,occupied:!!chosen,reserved:!!plan,plannedEvidenceId:plan?.evidenceId??"",label:"Position "+(i+1)+(chosen?" — "+(p?"":"Reserved: ")+(records.find(r=>r.evidenceId===chosen.evidenceId)?.title??"missing evidence"):" — empty")+(p&&plan?" (reserved)":"")};
   }),subject:c.board.subject??{},plannedSubject:c.board.plannedSubject??c.board.subject??{}};
@@ -142,8 +167,9 @@ async function saveBoard(entry,board){
 export async function createBoard(caseId){return exclusive(async()=>{
   const entry=caseDoc(caseId),state=getRecord(entry);
   let scene=boardScene(caseId);
-  if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId));
+  if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId,state.name));
   if(!scene)throw Error("Could not create board.");
+  await syncBoardName(scene,state);
   if(state.board.sceneId!==scene.id)await saveBoard(entry,{...state.board,sceneId:scene.id});
   await projectPendingPlans(entry,scene);
   return scene;
@@ -228,6 +254,7 @@ export async function setSubject(caseId,raw){return exclusive(async()=>{
 export async function repairBoard(caseId){return exclusive(async()=>{
   const c=caseDoc(caseId),scene=boardScene(caseId);
   if(!scene)throw Error("Create a board first.");
+  await syncBoardName(scene,getRecord(c));
   await projectPendingPlans(c,scene);
   const state=getRecord(c);
   let count=0,skipped=0;
@@ -247,7 +274,7 @@ export async function shareBoard(caseId,rawName){return exclusive(async()=>{
   if(!scene)throw Error("Create a board first.");
   const name=String(rawName??"").trim().slice(0,100);
   if(!name)throw Error("Enter a player-facing board name.");
-  await scene.update({name,navName:name,navigation:true,"ownership.default":LEVEL.observer});
+  await scene.update({name:boardSceneName(name),navName:name,navigation:true,"ownership.default":LEVEL.observer});
 });}
 export async function publishAndPlace(caseId,slot,evidenceId,expected){return exclusive(async()=>{
   const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
@@ -264,7 +291,7 @@ export function exportCasePackage(caseId){
   if(new Set(drafts.map(d=>d.evidenceId)).size!==drafts.length)throw Error("Duplicate evidence records; repair before exporting.");
   return encodeCasePackage(c,drafts);
 }
-export async function importCasePackage(raw){return exclusive(async()=>{
+async function importCaseCore(raw){
   const data=validateCasePackage(raw),caseId=newId(),ids=new Map(),created=[];
   try{
     for(const e of data.evidence)ids.set(e.key,newId());
@@ -282,6 +309,14 @@ export async function importCasePackage(raw){return exclusive(async()=>{
     if(failures.length)throw Error("Import failed; rollback incomplete for journals "+failures.join(", ")+". "+error.message);
     throw error;
   }
+}
+export async function importCasePackage(raw){return exclusive(()=>importCaseCore(raw));}
+export async function duplicateInvestigation(caseId,expected){return exclusive(async()=>{
+  const source=getRecord(caseDoc(caseId));checkRevision(source,expected);
+  const data=exportCasePackage(caseId);
+  const suffix=" (Copy)";
+  data.case.name=source.name.slice(0,160-suffix.length)+suffix;
+  return importCaseCore(data);
 });}
 
 // Destructive operations are planned from current document IDs, never from names or

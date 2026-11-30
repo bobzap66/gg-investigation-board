@@ -116,6 +116,7 @@ test("independent cases, explicit publication, stale edit protection and scoped 
     const sc={...data,id:"board-test",initialLevel:{id:"level",elevation:{bottom:0}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
       getFlag(ns,k){return this.flags?.[ns]?.[k];},
       async delete(){game.scenes.contents.splice(game.scenes.contents.indexOf(this),1);},
+      async update(p){apply(this,p);return this;},
       getDimensions(){return {sceneX:0,sceneY:0,sceneWidth:1672,sceneHeight:941};},
       async createEmbeddedDocuments(type,items){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];for(const item of items)col.contents.push({...structuredClone(item),id:String(++seq),getFlag(ns,k){return this.flags?.[ns]?.[k];}});},
       async deleteEmbeddedDocuments(type,ids){const col={Tile:this.tiles,Note:this.notes,Drawing:this.drawings}[type];col.contents=col.contents.filter(x=>!ids.includes(x.id));}
@@ -124,6 +125,16 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   const sc=await svc.createBoard(pc);
   const placed=()=>sc.tiles.contents.map(x=>x.getFlag(MODULE_ID,PLACE)?.evidenceId).filter(Boolean);
   assert.deepEqual(placed(),[clue.evidenceId]);
+  assert.equal(sc.name,"Investigation Board — Planned case");
+  assert.equal(sc.navName,"Investigation Board");
+  await svc.saveInvestigation(pc,{name:"Renamed planned case"},svc.getInvestigation(pc).revision);
+  assert.equal(sc.name,"Investigation Board — Renamed planned case");
+  await svc.shareBoard(pc,"Public case");
+  assert.equal(sc.name,"Investigation Board — Public case");
+  assert.equal(sc.navName,"Public case");
+  await svc.saveInvestigation(pc,{name:"Private renamed case"},svc.getInvestigation(pc).revision);
+  assert.equal(sc.navName,"Public case");
+  assert.equal(sc.name,"Investigation Board — Public case");
   assert.ok(!JSON.stringify(sc).includes("Secret subject"));
   await svc.repairBoard(pc);
   assert.deepEqual(placed(),[clue.evidenceId]);
@@ -211,7 +222,27 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.equal(svc.getInvestigation(retry.investigationId).name,"Retry test");
   retryDoc.delete=originalDelete;
   await svc.deleteInvestigation(retry.investigationId,svc.previewDeletion(retry.investigationId).confirmation);
+  // Archive is a GM list filter; no public journal ownership changes.
+  const beforeArchive=svc.getInvestigation(b.investigationId);
+  await svc.setInvestigationArchived(b.investigationId,true,beforeArchive.revision);
+  assert.ok(!svc.listInvestigations().some(c=>c.investigationId===b.investigationId));
+  assert.equal(svc.listInvestigations({includeArchived:true}).find(c=>c.investigationId===b.investigationId).archived,true);
+  assert.equal(pubB.ownership.default,2);
+  await assert.rejects(svc.setInvestigationArchived(b.investigationId,false,beforeArchive.revision));
+  const archived=svc.getInvestigation(b.investigationId);
+  const copy=await svc.duplicateInvestigation(b.investigationId,archived.revision);
+  assert.equal(copy.name,"Same (Copy)");
+  assert.equal(copy.archived,false);
+  assert.equal(copy.board.sceneId,null);
+  assert.equal(svc.listEvidence(copy.investigationId)[0].published,false);
+  assert.notEqual(svc.listEvidence(copy.investigationId)[0].evidenceId,other.evidenceId);
+  assert.equal(pubB.ownership.default,2);
+  await svc.saveInvestigation(b.investigationId,{name:"Archived renamed"},archived.revision);
+  assert.equal(svc.getInvestigation(b.investigationId).archived,true);
+  await svc.setInvestigationArchived(b.investigationId,false,svc.getInvestigation(b.investigationId).revision);
+  assert.ok(svc.listInvestigations().some(c=>c.investigationId===b.investigationId));
   game.user=player;
+  await assert.rejects(svc.duplicateInvestigation(b.investigationId,1));
   assert.throws(()=>svc.previewDeletion(b.investigationId));
   await assert.rejects(svc.deleteInvestigation(b.investigationId,"anything"));
   await assert.rejects(svc.assignPrivatePosition(pc,"slot-3",clue.evidenceId));

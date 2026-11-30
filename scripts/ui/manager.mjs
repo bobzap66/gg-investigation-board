@@ -9,14 +9,15 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    archiveCase:InvestigationManager.archiveCase,duplicateCase:InvestigationManager.duplicateCase,deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
-  caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
+  caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;showArchived=false;
   _canRender(options){return game.user?.isGM&&super._canRender(options);}
   async _prepareContext(options){
     requireGM();
-    const cases=service.listInvestigations();
+    const allCases=service.listInvestigations({includeArchived:true});
+    const cases=this.showArchived?allCases:allCases.filter(c=>!c.archived);
     const blocked=service.blockedPrivateRecords();
     if(!this.creating&&!cases.some(c=>c.investigationId===this.caseId))this.caseId=cases[0]?.investigationId??null;
     const current=this.caseId?service.getInvestigation(this.caseId):null;
@@ -32,11 +33,11 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const plannedEvidence=records.map(e=>({...e,selected:e.evidenceId===this.evidenceId}));
     const selectedPlanCount=(current?.board?.plannedPlacements??[]).filter(p=>p.evidenceId===this.evidenceId).length;
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,plannedEvidence,selectedPlanCount,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,label:c.name+(c.archived?" (Archived)":""),selected:c.investigationId===this.caseId})),showArchived:this.showArchived,archivedCount:allCases.filter(c=>c.archived).length,current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,blocked,artworkChoices:artworkChoices(),board,publicEvidence,plannedEvidence,selectedPlanCount,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
-    this.element.querySelectorAll("input:not([name=gmSearch]):not([name=casePackage]),textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    this.element.querySelectorAll("input:not([name=gmSearch]):not([name=casePackage]):not([name=showArchived]),textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
     const search=this.element.querySelector("[name=gmSearch]");
     search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();for(const el of this.element.querySelectorAll(".ggib-item"))el.hidden=!el.textContent.toLowerCase().includes(q);});
     const templateSelect=this.element.querySelector("[name=templateId]");
@@ -52,6 +53,12 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     artPath?.addEventListener("change",updateArtwork);
     templateSelect?.addEventListener("change",()=>{this.dirty=true;updateTemplate();});
     if(templateSelect)updateTemplate();
+    const archiveFilter=this.element.querySelector("[name=showArchived]");
+    archiveFilter?.addEventListener("change",async()=>{
+      const next=archiveFilter.checked;
+      if(!await this.discard()){archiveFilter.checked=this.showArchived;return;}
+      await this.run(async()=>{this.showArchived=next;});
+    });
     const select=this.element.querySelector("[name=caseSelect]");
     select?.addEventListener("change",async()=>{const next=select.value;if(!next){select.value=this.caseId??"";return;}if(!await this.discard()){select.value=this.caseId??"";return;}await this.run(async()=>{this.creating=false;this.caseId=next;this.evidenceId=null;});});
   }
@@ -116,12 +123,26 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   }
   static async deleteCase(){await this.confirmDeletion();}
   static async deleteEvidence(){if(this.evidenceId)await this.confirmDeletion(this.evidenceId);}
+  static async archiveCase(){
+    if(this.busy||!await this.discard())return;
+    const id=this.caseId,record=service.getInvestigation(id),archived=!record.archived;
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:archived?"Archive investigation":"Restore investigation"},content:"<p>"+(archived?"Hide this case from the default GM list? Published journals and player board access remain unchanged.":"Return this case to the active GM list?")+"</p>",rejectClose:false}))return;
+    if(this.caseId!==id)return;
+    await this.run(async()=>{await service.setInvestigationArchived(id,archived,record.revision);if(archived&&!this.showArchived){this.caseId=null;this.evidenceId=null;}ui.notifications.info(archived?"Investigation archived.":"Investigation restored.");});
+  }
+  static async duplicateCase(){
+    if(this.busy||!await this.discard())return;
+    const id=this.caseId,record=service.getInvestigation(id);
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Duplicate investigation"},content:"<p>Create a fresh private copy of "+escapeHTML(record.name)+"? All saved drafts, GM notes, artwork references and board plans are copied. No published journals or scene objects are copied. The original is unchanged.</p>",rejectClose:false}))return;
+    if(this.caseId!==id)return;
+    await this.run(async()=>{const copy=await service.duplicateInvestigation(id,record.revision);this.caseId=copy.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation copy created.");});
+  }
   static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
   static async saveCase(){
     if(this.dirty&&this.caseId&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save case"},content:"<p>Save case fields? Unsaved evidence edits will be discarded.</p>",rejectClose:false}))return;
     await this.run(async()=>{const raw={name:this.value("caseName"),description:this.value("caseDescription"),gmNotes:this.value("caseNotes")};
       const record=this.caseId?await service.saveInvestigation(this.caseId,raw,this.caseRevision):await service.createInvestigation(raw);
-      this.caseId=record.investigationId;this.creating=false;ui.notifications.info("Investigation saved.");});
+      this.caseId=record.investigationId;this.creating=false;if(record.boardNameWarning)ui.notifications.warn("Case saved, but scene name synchronization failed. Repair Board to retry.");else ui.notifications.info("Investigation saved.");});
   }
   static async newEvidence(){if(!await this.discard())return;await this.run(async()=>{this.evidenceId=null;});}
   static async selectEvidence(event,target){if(!await this.discard())return;await this.run(async()=>{this.evidenceId=target.dataset.id;});}
@@ -172,4 +193,4 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   static async refresh(){if(!await this.discard())return;await this.run(async()=>{});}
   async close(options={}){if(this.busy)return this;if(!await this.discard())return this;return super.close(options);}
 }
-export async function openManager(){requireGM();app??=new InvestigationManager();if(app.rendered){app.bringToFront();return app;}const caseId=globalThis.canvas?.scene?.getFlag(MODULE_ID,"boardInvestigation");if(caseId){app.caseId=caseId;app.creating=false;app.evidenceId=null;}return app.render({force:true});}
+export async function openManager(){requireGM();app??=new InvestigationManager();if(app.rendered){app.bringToFront();return app;}const caseId=globalThis.canvas?.scene?.getFlag(MODULE_ID,"boardInvestigation");if(caseId&&service.listInvestigations({includeArchived:true}).some(c=>c.investigationId===caseId)){app.showArchived=service.getInvestigation(caseId).archived===true||app.showArchived;app.caseId=caseId;app.creating=false;app.evidenceId=null;}return app.render({force:true});}

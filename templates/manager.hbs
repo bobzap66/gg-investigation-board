@@ -1,10 +1,11 @@
 <section class="ggib-body">
   <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Fantasy board</span></header>
   <div class="ggib-toolbar">
-    <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+    <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
     <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
     <button type="button" data-action="installMacro" title="Install GM shortcut"><i class="fa-solid fa-bolt"></i></button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
   </div>
+  <label><input type="checkbox" name="showArchived" {{#if showArchived}}checked{{/if}}> Show archived investigations ({{archivedCount}})</label>
   <fieldset><legend>Portable investigation (JSON)</legend>
     <label>Import file <input type="file" name="casePackage" accept=".json,application/json"></label>
     <div class="ggib-toolbar"><button type="button" data-action="importCase">Import as private case</button>{{#if hasCase}}<button type="button" data-action="exportCase">Export private case</button>{{/if}}</div>
@@ -17,13 +18,16 @@
     <label>Description <textarea name="caseDescription" rows="2">{{current.description}}</textarea></label>
     <label>GM notes <textarea name="caseNotes" rows="2">{{current.gmNotes}}</textarea></label>
     <button type="button" data-action="saveCase">Save investigation</button>
-    {{#if hasCase}}<button type="button" class="ggib-danger" data-action="deleteCase"><i class="fa-solid fa-trash"></i> Delete investigation permanently</button>{{/if}}
+    {{#if hasCase}}<div class="ggib-toolbar"><button type="button" data-action="duplicateCase"><i class="fa-solid fa-copy"></i> Duplicate privately</button><button type="button" data-action="archiveCase">{{#if current.archived}}Restore investigation{{else}}Archive investigation{{/if}}</button></div>
+    {{#if current.archived}}<p class="ggib-hint">Archived in GM manager; existing player access is unchanged.</p>{{/if}}
+    <button type="button" class="ggib-danger" data-action="deleteCase"><i class="fa-solid fa-trash"></i> Delete investigation permanently</button>{{/if}}
   </fieldset>
   {{#if hasCase}}
   <fieldset>
     <legend>Investigation board</legend>
     {{#if board.sceneId}}
     <div class="ggib-toolbar"><button type="button" data-action="viewBoard">View board</button><button type="button" data-action="repairBoard">Repair board</button></div>
+    <p class="ggib-hint">Scene: {{board.sceneName}}. Use only spoiler-safe scene names when activating or sharing a board; the native scene name is not private once accessible.</p>
     <label>Public board name <input name="publicBoardName" value="{{board.publicName}}"></label>
     <button type="button" data-action="shareBoard">{{#if board.shared}}Update shared board name{{else}}Share board with players{{/if}}</button>
     <label>Position <select name="boardSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>

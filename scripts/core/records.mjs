@@ -25,7 +25,7 @@ const html=s=>"<p>"+escapeHTML(s).replace(/\n/g,"<br>")+"</p>";
 const textPage=(name,content)=>({name,type:"text",ownership:{default:LEVEL.inherit},text:{format:1,content:html(content)}});
 export function caseData(id,raw,previous={}){
   return {schema:SCHEMA,kind:KINDS.case,investigationId:id,revision:(previous.revision??0)+1,...normalizeCase(raw),
-    subjects:previous.subjects??[],board:previous.board??{sceneId:null,themeId:"fantasy",layoutId:"standard",placements:[]}};
+    archived:previous.archived===true,subjects:previous.subjects??[],board:previous.board??{sceneId:null,themeId:"fantasy",layoutId:"standard",placements:[]}};
 }
 export function draftData(caseId,evidenceId,raw,revision=1){
   return {schema:SCHEMA,kind:KINDS.draft,investigationId:caseId,evidenceId,revision,...normalizeDraft(raw)};
