@@ -17,6 +17,7 @@
     <label>Description <textarea name="caseDescription" rows="2">{{current.description}}</textarea></label>
     <label>GM notes <textarea name="caseNotes" rows="2">{{current.gmNotes}}</textarea></label>
     <button type="button" data-action="saveCase">Save investigation</button>
+    {{#if hasCase}}<button type="button" class="ggib-danger" data-action="deleteCase"><i class="fa-solid fa-trash"></i> Delete investigation permanently</button>{{/if}}
   </fieldset>
   {{#if hasCase}}
   <fieldset>
@@ -62,6 +63,7 @@
       <label>GM notes — never published <textarea name="evidenceNotes" rows="4">{{evidence.gmNotes}}</textarea></label>
       <button type="button" data-action="saveEvidence">Save private draft</button>
       {{#if hasEvidence}}
+        <button type="button" class="ggib-danger" data-action="deleteEvidence"><i class="fa-solid fa-trash"></i> Delete evidence permanently</button>
         {{#if evidence.hasSnapshot}}
           {{#if evidence.published}}<button type="button" data-action="openJournal">Open published journal</button>{{/if}}
           <button type="button" class="ggib-danger" data-action="withdraw">Withdraw evidence</button>

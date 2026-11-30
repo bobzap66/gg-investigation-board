@@ -1,5 +1,5 @@
 import {validateCasePackage,encodeCasePackage} from "./portability.mjs";
-import {MODULE_ID,FLAG,KINDS,LEVEL} from "../constants.mjs";
+import {MODULE_ID,FLAG,KINDS,LEVEL,PLACE} from "../constants.mjs";
 import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
 import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permissions.mjs";
 import {clearEvidencePlacements} from "../board/placement.mjs";
@@ -283,3 +283,105 @@ export async function importCasePackage(raw){return exclusive(async()=>{
     throw error;
   }
 });}
+
+// Destructive operations are planned from current document IDs, never from names or
+// a caller-supplied list of documents. Confirmation is invalidated by a changed plan.
+const MANAGED_TYPES={Tile:"tiles",Note:"notes",Drawing:"drawings"};
+const SCENE_CONTENT={...MANAGED_TYPES,Token:"tokens",Wall:"walls",AmbientLight:"lights",AmbientSound:"sounds",MeasuredTemplate:"templates",Region:"regions"};
+const contents=(scene,collection)=>scene[collection]?.contents??[];
+const order=(a,b)=>String(a.id).localeCompare(String(b.id));
+function deletionPlan(caseId,evidenceId=null){
+  requireGM();
+  const c=caseDoc(caseId),state=getRecord(c),whole=evidenceId===null;
+  const draft=whole?null:draftDoc(caseId,evidenceId);
+  const scoped=byCase(entries(),caseId);
+  const journals=(whole?scoped:[draft,...matchingSnapshots(entries(),caseId,evidenceId)]).sort(order);
+  for(const j of journals){
+    const r=getRecord(j);
+    if(![KINDS.case,KINDS.draft,KINDS.snapshot].includes(r.kind))throw Error("Unrecognized case record; inspect manually before deletion.");
+    if(r.kind!==KINDS.snapshot)privateDocument(j);
+  }
+  const journalIds=new Set(journals.map(j=>j.id));
+  const matches=doc=>{
+    const p=doc.getFlag?.(MODULE_ID,PLACE);
+    return p?.investigationId===caseId&&(whole||p.evidenceId===evidenceId);
+  };
+  const scenes=Array.from(game.scenes.contents).sort(order),boards=whole?scenes.filter(sc=>sc.getFlag?.(MODULE_ID,BOARD)===caseId):[];
+  const boardIds=new Set(boards.map(sc=>sc.id));
+  const blockers=[],objects=[];
+  for(const sc of scenes){
+    const removeScene=boardIds.has(sc.id);
+    if(removeScene){
+      if(sc.active||game.scenes.active?.id===sc.id)blockers.push("Activate another scene before deleting board: "+sc.name);
+      // Include extra embedded collections declared by the Foundry document class.
+      const embedded={...SCENE_CONTENT,...(sc.constructor?.metadata?.embedded??{})};
+      const unmanaged=[];
+      for(const [type,collection] of Object.entries(embedded)){
+        // One native scene level is part of the generated board; additional levels are not.
+        if(type==="SceneLevel"||collection==="levels"){
+          if(contents(sc,collection).length>1)unmanaged.push("additional scene levels");
+          continue;
+        }
+        const docs=contents(sc,collection);
+        const count=docs.filter(doc=>!Object.hasOwn(MANAGED_TYPES,type)||!matches(doc)).length;
+        if(count)unmanaged.push(count+" "+type);
+      }
+      if(unmanaged.length)blockers.push("Board "+sc.name+" contains non-case objects ("+unmanaged.join(", ")+"). Move or remove those objects first.");
+    }
+    for(const [type,collection] of Object.entries(MANAGED_TYPES)){
+      const docs=contents(sc,collection).filter(matches).sort(order);
+      if(docs.length)objects.push({scene:sc,type,docs});
+    }
+    // A manually created journal pin elsewhere is not ours to delete or break.
+    for(const note of contents(sc,"notes")){
+      if(journalIds.has(note.entryId)&&!matches(note))blockers.push("A non-case map note in "+sc.name+" links to a journal being deleted. Remove or relink it first.");
+    }
+  }
+  const belongs=p=>whole||p.evidenceId===evidenceId;
+  const placements=(state.board.placements??[]).filter(belongs);
+  const reservations=(state.board.plannedPlacements??[]).filter(belongs);
+  const title=whole?state.name:getRecord(draft).title;
+  const summary={caseId,evidenceId,title,journals:journals.map(j=>({id:j.id,name:j.name,kind:getRecord(j).kind,pages:(j.pages?.contents??[]).map(p=>({id:p.id,name:p.name})).sort(order),revision:getRecord(j).revision??getRecord(j).sourceRevision??0,modified:j._stats?.modifiedTime??0})),scenes:boards.map(sc=>({id:sc.id,name:sc.name,modified:sc._stats?.modifiedTime??0})),objects:objects.map(o=>({sceneId:o.scene.id,sceneName:o.scene.name,type:o.type,ids:o.docs.map(doc=>doc.id)})),placements,reservations,blockers};
+  return {c,draft,journals,boards,objects,summary,confirmation:JSON.stringify({revision:state.revision,...summary})};
+}
+export function previewDeletion(caseId,evidenceId=null){
+  const {summary,confirmation}=deletionPlan(caseId,evidenceId);
+  return {...summary,confirmation};
+}
+async function performDeletion(caseId,evidenceId,confirmation){
+  const plan=deletionPlan(caseId,evidenceId);
+  if(plan.confirmation!==confirmation)throw Error("Deletion preview has changed. Review the affected documents again.");
+  if(plan.summary.blockers.length)throw Error(plan.summary.blockers.join(" "));
+  const whole=evidenceId===null;
+  const snapshots=plan.journals.filter(j=>getRecord(j).kind===KINDS.snapshot);
+  const boardIds=new Set(plan.boards.map(sc=>sc.id));
+  try{
+    // Revoke published access before removing any public board objects.
+    for(const j of snapshots){
+      await revoke(j);
+      if(!isSafePrivate(j))throw Error("Could not revoke access to "+j.name+".");
+    }
+    if(!whole){
+      const state=getRecord(plan.c);
+      await saveBoard(plan.c,{...state.board,placements:(state.board.placements??[]).filter(p=>p.evidenceId!==evidenceId),plannedPlacements:(state.board.plannedPlacements??[]).filter(p=>p.evidenceId!==evidenceId)});
+    }
+    // Only remove explicitly identified managed documents on surviving scenes.
+    for(const {scene,type,docs} of plan.objects){
+      if(!boardIds.has(scene.id))await scene.deleteEmbeddedDocuments(type,docs.map(d=>d.id));
+    }
+    // A board with unrelated content or an active board was rejected before any write.
+    for(const sc of plan.boards)await sc.delete();
+    for(const j of snapshots)await j.delete();
+    for(const j of plan.journals.filter(j=>getRecord(j).kind===KINDS.draft))await j.delete();
+    // Keep the case until all other deletion operations succeed, allowing a retry.
+    if(whole)await plan.c.delete();
+    return {journals:plan.journals.length,scenes:plan.boards.length,objects:plan.objects.reduce((n,o)=>n+o.docs.length,0)};
+  }catch(error){
+    throw Error("Deletion interrupted; some changes may already have been applied. Refresh and review the remaining documents before retrying. "+error.message);
+  }
+}
+export async function deleteEvidence(caseId,evidenceId,confirmation){return exclusive(async()=>{
+  if(!evidenceId)throw Error("Select an evidence draft.");
+  return performDeletion(caseId,evidenceId,confirmation);
+});}
+export async function deleteInvestigation(caseId,confirmation){return exclusive(()=>performDeletion(caseId,null,confirmation));}

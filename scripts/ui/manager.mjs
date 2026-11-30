@@ -9,7 +9,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    deleteCase:InvestigationManager.deleteCase,deleteEvidence:InvestigationManager.deleteEvidence,assignPosition:InvestigationManager.assignPosition,clearPositionPlan:InvestigationManager.clearPositionPlan,saveSubjectPlan:InvestigationManager.saveSubjectPlan,importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
@@ -89,6 +89,33 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(e){ui.notifications.error(e.message??String(e));}
   }
+  async confirmDeletion(evidenceId=null){
+    if(this.busy||!await this.discard())return;
+    const caseId=this.caseId;
+    let plan;
+    try{plan=service.previewDeletion(caseId,evidenceId);}catch(e){ui.notifications.error(e.message);return;}
+    const esc=escapeHTML;
+    const list=items=>items.length?"<ul>"+items.map(v=>"<li>"+esc(v)+"</li>").join("")+"</ul>":"<p>None</p>";
+    if(plan.blockers.length){
+      await foundry.applications.api.DialogV2.confirm({window:{title:"Deletion blocked"},content:"<p>No documents have been changed.</p>"+list(plan.blockers),rejectClose:false});
+      return;
+    }
+    const details="<p><strong>Permanently delete "+esc(plan.title)+"?</strong> This cannot be undone by the module.</p>"+
+      "<div style='max-height:360px;overflow:auto'><h3>Journals ("+plan.journals.length+")</h3>"+list(plan.journals.map(j=>j.name+" — "+j.pages.length+" pages"))+
+      "<h3>Board scenes ("+plan.scenes.length+")</h3>"+list(plan.scenes.map(s=>s.name))+
+      "<h3>Managed board objects</h3>"+list(plan.objects.map(o=>o.sceneName+" — "+o.ids.length+" "+o.type))+
+      "<p>"+plan.placements.length+" visible placement records; "+plan.reservations.length+" private reservations.</p></div>"+
+      "<p>All pages of the listed journals will be deleted. Artwork files, unrelated journals, scenes and shared folders will be preserved. Export the case first if you may need it again.</p>";
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:evidenceId===null?"Delete investigation permanently":"Delete evidence permanently"},content:details,rejectClose:false}))return;
+    if(this.caseId!==caseId||(evidenceId!==null&&this.evidenceId!==evidenceId)){ui.notifications.warn("Selection changed. Review deletion again.");return;}
+    await this.run(async()=>{
+      if(evidenceId===null){await service.deleteInvestigation(caseId,plan.confirmation);this.caseId=null;this.evidenceId=null;this.creating=false;}
+      else{await service.deleteEvidence(caseId,evidenceId,plan.confirmation);this.evidenceId=null;}
+      ui.notifications.info(evidenceId===null?"Investigation deleted.":"Evidence permanently deleted.");
+    },{keepOnError:false});
+  }
+  static async deleteCase(){await this.confirmDeletion();}
+  static async deleteEvidence(){if(this.evidenceId)await this.confirmDeletion(this.evidenceId);}
   static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
   static async saveCase(){
     if(this.dirty&&this.caseId&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save case"},content:"<p>Save case fields? Unsaved evidence edits will be discarded.</p>",rejectClose:false}))return;

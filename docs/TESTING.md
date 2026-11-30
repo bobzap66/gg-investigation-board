@@ -11,3 +11,11 @@ Use a disposable v14 world on local Foundry and Forge, with an ordinary Player a
 9. Test in PF2e and another system. Record exact Foundry build, hosting platform, errors and results.
 
 8. Create a board for each case, view and manually activate one. Publish two clues, place them, inspect native pins as a player, replace a position, clear without withdrawing, repair and withdraw. Check the other case and unrelated objects remain unchanged. Test portrait and landscape artwork, public subject clearing, and FilePicker on local and Forge. Native file paths are not an access-control boundary; do not upload secret artwork to player-browsable storage.
+
+## Permanent deletion (development)
+Use disposable cases. Export any preparation you want to keep. The module has no undo.
+- Cancel each deletion preview: nothing changes. Delete an empty case, then an unpublished reserved draft. Check that the reservation disappears.
+- Publish a clue, place it in multiple slots, then delete it permanently. Verify the private draft, discovered journal, tiles, labels, pins and reservations disappear; other clues and the board remain. Confirm a player cannot reopen the deleted journal.
+- Delete a case containing private and published clues and its inactive generated board. Confirm unrelated scenes, shared folders, other cases and image files remain.
+- Add a manual tile, token or unrelated drawing to a test board; case deletion must be blocked. Activate a test board; deletion must be blocked until another scene is active. Manually link a separate map note to a target journal; deletion must be blocked until it is removed or relinked.
+- Change a case or target document during preview; the confirmation must be rejected if the plan changes. Restore ownership of any blocked private records before retrying. On interruption, refresh and review the remaining documents rather than assuming rollback.
