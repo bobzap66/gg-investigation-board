@@ -2,6 +2,11 @@ import {MODULE_ID,FLAG,KINDS,LEVEL} from "../constants.mjs";
 import {caseData,draftData,snapshotData,journalData,getRecord,byCase,matchingSnapshots} from "./records.mjs";
 import {requireGM,requireWriter,isPrivate,isPublished,revoke} from "./permissions.mjs";
 import {clearEvidencePlacements} from "../board/placement.mjs";
+import {ROOT} from "../constants.mjs";
+import {safeImage} from "./records.mjs";
+import {templateImage} from "./catalog.mjs";
+import {getLayout} from "../board/layouts.mjs";
+import {BOARD,makeBoardData,resolveBoard,clearRegion,renderEvidence,renderSubject} from "../board/scene.mjs";
 let busy=false;
 const entries=()=>game.journal.contents;
 const players=()=>game.users.contents.filter(u=>!u.isGM);
@@ -42,10 +47,6 @@ async function updatePrivate(entry,record){
   }
   if(updates.length)await entry.updateEmbeddedDocuments("JournalEntryPage",updates);
   if(missing.length)await entry.createEmbeddedDocuments("JournalEntryPage",missing);
-  if(!record.image&&record.kind===KINDS.draft){
-    const old=pages.find(q=>q.name==="Evidence artwork"&&q.type==="image");
-    if(old)await entry.deleteEmbeddedDocuments("JournalEntryPage",[old.id]);
-  }
   await entry.update({name:data.name,["flags."+MODULE_ID+"."+FLAG]:record});
   return entry;
 }
@@ -91,6 +92,9 @@ export async function withdrawEvidence(caseId,evidenceId){return exclusive(async
   draftDoc(caseId,evidenceId);
   const snapshots=matchingSnapshots(entries(),caseId,evidenceId);
   for(const entry of snapshots)await revoke(entry);
+  const c=caseDoc(caseId), state=getRecord(c);
+  const placements=(state.board.placements??[]).filter(p=>p.evidenceId!==evidenceId);
+  if(placements.length!==(state.board.placements??[]).length)await saveBoard(c,{...state.board,placements});
   await clearEvidencePlacements(game.scenes.contents,caseId,evidenceId);
   for(const entry of snapshots)await entry.delete();
 });}
@@ -100,3 +104,69 @@ export async function openPublished(caseId,evidenceId){
   if(!isPublished(entry,players()))throw Error("Publication is incomplete or permissions were changed.");
   return entry.sheet.render({force:true});
 }
+
+function boardScene(caseId){caseDoc(caseId);return resolveBoard(game.scenes.contents,caseId);}
+export function boardStatus(caseId){
+  requireGM();const c=getRecord(caseDoc(caseId)),scene=boardScene(caseId),layout=getLayout(c.board.layoutId);
+  const records=listEvidence(caseId);
+  return {sceneId:scene?.id??null,slots:layout.slots.map((s,i)=>{const p=c.board.placements?.find(x=>x.slot===s.id);return {id:s.id,label:"Position "+(i+1)+(p?" — "+(records.find(r=>r.evidenceId===p.evidenceId)?.title??"missing evidence"):" — empty")};}),subject:c.board.subject??{}};
+}
+async function saveBoard(entry,board){
+  const old=getRecord(entry);
+  await entry.update({["flags."+MODULE_ID+"."+FLAG]:{...old,revision:old.revision+1,board}});
+}
+export async function createBoard(caseId){return exclusive(async()=>{
+  const entry=caseDoc(caseId),state=getRecord(entry);
+  let scene=boardScene(caseId);
+  if(!scene)scene=await foundry.documents.Scene.create(makeBoardData(caseId));
+  if(!scene)throw Error("Could not create board.");
+  if(state.board.sceneId!==scene.id)await saveBoard(entry,{...state.board,sceneId:scene.id});
+  return scene;
+});}
+export async function viewBoard(caseId){
+  requireGM();const scene=boardScene(caseId);if(!scene)throw Error("Create a board first.");return scene.view();
+}
+function publishedEntry(caseId,evidenceId){
+  const entry=one(matchingSnapshots(entries(),caseId,evidenceId),"Published evidence");
+  if(!isPublished(entry,players()))throw Error("Only published evidence can be placed.");
+  return entry;
+}
+function renderRecord(entry){const record=getRecord(entry);return {...record,image:record.image||templateImage(record.templateId??"generic")};}
+export async function placeEvidence(caseId,slot,evidenceId){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  draftDoc(caseId,evidenceId);
+  if(!getLayout(state.board.layoutId).slots.some(s=>s.id===slot))throw Error("Invalid evidence position.");
+  const pub=publishedEntry(caseId,evidenceId);
+  // Store intended projection first so repair can recover interrupted scene writes.
+  await saveBoard(c,{...state.board,placements:[...(state.board.placements??[]).filter(p=>p.slot!==slot),{slot,evidenceId}]});
+  await renderEvidence(scene,caseId,slot,pub,renderRecord(pub),state.board.layoutId);
+});}
+export async function clearPlacement(caseId,slot){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  if(!getLayout(state.board.layoutId).slots.some(s=>s.id===slot))throw Error("Invalid evidence position.");
+  await saveBoard(c,{...state.board,placements:(state.board.placements??[]).filter(p=>p.slot!==slot)});
+  await clearRegion(scene,caseId,slot);
+});}
+export async function setSubject(caseId,raw){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  const subject={name:String(raw.name??"").trim().slice(0,80),image:safeImage(raw.image)};
+  await saveBoard(c,{...state.board,subject});
+  await renderSubject(scene,caseId,subject,state.board.layoutId);
+});}
+export async function repairBoard(caseId){return exclusive(async()=>{
+  const c=caseDoc(caseId),state=getRecord(c),scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  let count=0,skipped=0;
+  for(const slot of getLayout(state.board.layoutId).slots){
+    const p=state.board.placements?.find(x=>x.slot===slot.id);
+    if(!p){await clearRegion(scene,caseId,slot.id);continue;}
+    let pub;
+    try{pub=publishedEntry(caseId,p.evidenceId);}catch{await clearRegion(scene,caseId,slot.id);skipped++;continue;}
+    await renderEvidence(scene,caseId,slot.id,pub,renderRecord(pub),state.board.layoutId);count++;
+  }
+  await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
+  return {count,skipped};
+});}

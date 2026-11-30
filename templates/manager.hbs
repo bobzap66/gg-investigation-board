@@ -1,5 +1,5 @@
 <section class="ggib-body">
-  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Foundation</span></header>
+  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Fantasy board</span></header>
   <div class="ggib-toolbar">
     <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
     <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
@@ -13,6 +13,19 @@
     <button type="button" data-action="saveCase">Save investigation</button>
   </fieldset>
   {{#if hasCase}}
+  <fieldset>
+    <legend>Investigation board</legend>
+    {{#if board.sceneId}}
+    <div class="ggib-toolbar"><button type="button" data-action="viewBoard">View board</button><button type="button" data-action="repairBoard">Repair board</button></div>
+    <label>Position <select name="boardSlot">{{#each board.slots}}<option value="{{id}}">{{label}}</option>{{/each}}</select></label>
+    <label>Published evidence <select name="boardEvidence">{{#each publicEvidence}}<option value="{{evidenceId}}">{{title}}</option>{{else}}<option value="">No published evidence</option>{{/each}}</select></label>
+    <div class="ggib-toolbar"><button type="button" data-action="place">Place evidence</button><button type="button" data-action="clearPlacement">Clear position only</button></div>
+    <label>Public subject name <input name="subjectName" value="{{board.subject.name}}"></label>
+    <label>Public subject artwork <div class="ggib-toolbar"><input name="subjectImage" value="{{board.subject.image}}"><button type="button" data-action="pickImage" data-field="subjectImage">Browse</button></div></label>
+    <button type="button" data-action="setSubject">Apply public subject (blank to clear)</button>
+    {{else}}<button type="button" data-action="createBoard">Create fantasy board</button>{{/if}}
+    <p class="ggib-hint">Activate the board manually in Foundry. Clearing a position does not withdraw the journal.</p>
+  </fieldset>
   <div class="ggib-columns">
     <aside class="ggib-list"><h3>Evidence library</h3>
       <button type="button" data-action="newEvidence"><i class="fa-solid fa-plus"></i> New draft</button>
@@ -26,8 +39,11 @@
     <fieldset>
       <legend>Private evidence draft</legend>
       <label>Title <input name="evidenceTitle" value="{{evidence.title}}" maxlength="160"></label>
+      <label>Template <select name="templateId">{{#each templates}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{/each}}</select></label>
+      <img data-template-preview class="ggib-preview" alt="Default evidence artwork">
+      {{#each fields}}<label><span data-field-label="{{id}}">{{label}}</span><textarea name="{{id}}" rows="2">{{value}}</textarea></label>{{/each}}
       <label>Player-facing findings <textarea name="evidenceDescription" rows="5">{{evidence.description}}</textarea></label>
-      <label>Artwork path or URL <input name="evidenceImage" value="{{evidence.image}}"></label>
+      <label>Custom artwork (blank uses template) <div class="ggib-toolbar"><input name="evidenceImage" value="{{evidence.image}}"><button type="button" data-action="pickImage" data-field="evidenceImage">Browse</button></div></label>
       <label>GM notes — never published <textarea name="evidenceNotes" rows="4">{{evidence.gmNotes}}</textarea></label>
       <button type="button" data-action="saveEvidence">Save private draft</button>
       {{#if hasEvidence}}
@@ -36,7 +52,7 @@
           <button type="button" class="ggib-danger" data-action="withdraw">Withdraw evidence</button>
         {{else}}<button type="button" data-action="publish">Publish saved draft</button>{{/if}}
       {{/if}}
-      <p class="ggib-hint">Draft edits do not change published snapshots. Board placement arrives in a later milestone.</p>
+      <p class="ggib-hint">Draft edits do not change published snapshots. Published evidence can be placed on the board.</p>
     </fieldset>
   </div>
   {{/if}}

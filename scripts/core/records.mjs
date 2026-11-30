@@ -1,4 +1,5 @@
 import {MODULE_ID,FLAG,SCHEMA,KINDS,LEVEL} from "../constants.mjs";
+import {templateFor,templateImage} from "./catalog.mjs";
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 export function title(v){const s=clean(v,160);if(!s)throw Error("A name or title is required.");return s;}
 export function safeImage(v){
@@ -11,11 +12,13 @@ export function normalizeCase(raw){
   return {name:title(raw.name),description:clean(raw.description,12000),gmNotes:clean(raw.gmNotes,24000)};
 }
 export function normalizeDraft(raw){
-  return {title:title(raw.title),description:clean(raw.description,12000),image:safeImage(raw.image),gmNotes:clean(raw.gmNotes,24000),templateId:"generic"};
+  const template=templateFor(raw.templateId??"generic");
+  const values=Object.fromEntries(template.fields.map(f=>[f.id,clean(raw.values?.[f.id],6000)]));
+  return {title:title(raw.title),description:clean(raw.description,12000),image:safeImage(raw.image),gmNotes:clean(raw.gmNotes,24000),templateId:template.id,values};
 }
 export function publicRecord(raw){
-  const {title,description,image,templateId}=normalizeDraft(raw);
-  return {title,description,image,templateId};
+  const {title,description,image,templateId,values}=normalizeDraft(raw);
+  return {title,description,image:image||templateImage(templateId),templateId,values};
 }
 export function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const html=s=>"<p>"+escapeHTML(s).replace(/\n/g,"<br>")+"</p>";
@@ -39,8 +42,11 @@ export function journalData(record,folder=null){
   }else{
     const pub=record.kind===KINDS.snapshot;
     name=(pub?"":"Draft — ")+record.title;
-    pages=[textPage("Evidence",record.description)];
-    if(record.image)pages.push({name:"Evidence artwork",type:"image",src:record.image,ownership:{default:LEVEL.inherit}});
+    const template=templateFor(record.templateId??"generic");
+    const page=textPage("Evidence",record.description);
+    page.text.content += template.fields.filter(f=>record.values?.[f.id]).map(f=>"<h3>"+escapeHTML(f.label)+"</h3>"+html(record.values[f.id])).join("");
+    pages=[page];
+    pages.push({name:"Evidence artwork",type:"image",src:record.image||templateImage(template.id),ownership:{default:LEVEL.inherit}});
     if(!pub)pages.push(textPage("GM notes — private",record.gmNotes));
   }
   return {name,folder,ownership:{default:LEVEL.none},pages,flags:{[MODULE_ID]:{[FLAG]:record}}};

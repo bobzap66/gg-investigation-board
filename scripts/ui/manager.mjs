@@ -1,11 +1,12 @@
 import {ROOT,MODULE_ID} from "../constants.mjs";
+import {catalog,templateFor,templateImage} from "../core/catalog.mjs";
 import * as service from "../core/service.mjs";
 import {requireGM} from "../core/permissions.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh
+    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
@@ -18,12 +19,21 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const records=current?service.listEvidence(this.caseId):[];
     if(!records.some(e=>e.evidenceId===this.evidenceId))this.evidenceId=null;
     const evidence=records.find(e=>e.evidenceId===this.evidenceId);
+    const template=templateFor(evidence?.templateId??"generic");
+    const templates=catalog.templates.map(t=>({...t,selected:t.id===template.id}));
+    const fields=template.fields.map(f=>({...f,value:evidence?.values?.[f.id]??""}));
+    const board=current?service.boardStatus(this.caseId):null;
+    const publicEvidence=records.filter(e=>e.published);
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
-    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,hasCase:!!current,hasEvidence:!!evidence};
+    return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
-    this.element.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    this.element.querySelectorAll("input,textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    const templateSelect=this.element.querySelector("[name=templateId]");
+    const updateTemplate=()=>{const t=templateFor(templateSelect.value);for(const f of t.fields){const label=this.element.querySelector('[data-field-label="'+f.id+'"]');if(label)label.textContent=f.label;}const img=this.element.querySelector("[data-template-preview]");if(img)img.src=templateImage(t.id);};
+    templateSelect?.addEventListener("change",()=>{this.dirty=true;updateTemplate();});
+    if(templateSelect)updateTemplate();
     const select=this.element.querySelector("[name=caseSelect]");
     select?.addEventListener("change",async()=>{const next=select.value;if(!next){select.value=this.caseId??"";return;}if(!await this.discard()){select.value=this.caseId??"";return;}await this.run(async()=>{this.creating=false;this.caseId=next;this.evidenceId=null;});});
   }
@@ -49,7 +59,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   static async selectEvidence(event,target){if(!await this.discard())return;await this.run(async()=>{this.evidenceId=target.dataset.id;});}
   static async saveEvidence(){
     if(this.dirty&&!await foundry.applications.api.DialogV2.confirm({window:{title:"Save evidence"},content:"<p>Save evidence fields? Unsaved case edits will be discarded.</p>",rejectClose:false}))return;
-    await this.run(async()=>{const record=await service.saveEvidence(this.caseId,this.evidenceId,{title:this.value("evidenceTitle"),description:this.value("evidenceDescription"),image:this.value("evidenceImage"),gmNotes:this.value("evidenceNotes")},this.evidenceRevision);this.evidenceId=record.evidenceId;ui.notifications.info("Private draft saved.");});
+    await this.run(async()=>{const record=await service.saveEvidence(this.caseId,this.evidenceId,{title:this.value("evidenceTitle"),description:this.value("evidenceDescription"),image:this.value("evidenceImage"),gmNotes:this.value("evidenceNotes"),templateId:this.value("templateId"),values:Object.fromEntries(templateFor(this.value("templateId")).fields.map(f=>[f.id,this.value(f.id)]))},this.evidenceRevision);this.evidenceId=record.evidenceId;ui.notifications.info("Private draft saved.");});
   }
   static async publish(){
     if(this.dirty){ui.notifications.warn("Save or discard edits before publication.");return;}
@@ -61,6 +71,18 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     await this.run(async()=>{await service.withdrawEvidence(this.caseId,this.evidenceId);ui.notifications.info("Evidence withdrawn.");});
   }
   static async openJournal(){if(this.dirty){ui.notifications.warn("Save or discard changes first.");return;}await this.run(()=>service.openPublished(this.caseId,this.evidenceId));}
+  static async createBoard(){if(!await this.discard())return;await this.run(async()=>{await service.createBoard(this.caseId);ui.notifications.info("Investigation board created. Activate manually for players.");});}
+  static async viewBoard(){if(this.dirty){ui.notifications.warn("Save or discard edits first.");return;}await this.run(()=>service.viewBoard(this.caseId));}
+  static async place(){if(!await this.discard())return;await this.run(()=>service.placeEvidence(this.caseId,this.value("boardSlot"),this.value("boardEvidence")));}
+  static async clearPlacement(){if(!await this.discard())return;await this.run(()=>service.clearPlacement(this.caseId,this.value("boardSlot")));}
+  static async repairBoard(){if(!await this.discard())return;await this.run(async()=>{const result=await service.repairBoard(this.caseId);ui.notifications.info("Repaired "+result.count+" placements; "+result.skipped+" unavailable.");});}
+  static async setSubject(){if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Reveal subject"},content:"<p>Apply this name and artwork to the player-visible board? Other unsaved changes will be discarded.</p>",rejectClose:false}))return;await this.run(()=>service.setSubject(this.caseId,{name:this.value("subjectName"),image:this.value("subjectImage")}));}
+  static async pickImage(event,target){
+    const field=this.element.querySelector('[name="'+target.dataset.field+'"]');
+    if(!field)return;
+    const Picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
+    new Picker({type:"image",current:field.value,callback:path=>{field.value=path;this.dirty=true;}}).browse();
+  }
   static async refresh(){if(!await this.discard())return;await this.run(async()=>{});}
   async close(options={}){if(this.busy)return this;if(!await this.discard())return this;return super.close(options);}
 }

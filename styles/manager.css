@@ -14,3 +14,6 @@
 .ggib-list .selected{outline:2px solid #b18a4a}
 .ggib-body .ggib-danger{border-color:#b65c4a}
 @media(max-width:650px){.ggib-columns{grid-template-columns:1fr}}
+
+.ggib-body .ggib-preview{max-height:110px;max-width:100%;object-fit:contain;align-self:center;border:0}
+.ggib-toolbar input{flex:1;min-width:0}

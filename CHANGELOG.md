@@ -11,4 +11,6 @@
 
 - Adopted MIT software license and documented original generated artwork provenance and permissions.
 - Added the original Investigator’s Study fantasy board background and preliminary theme geometry.
-- Added thirteen original fantasy evidence illustrations, preliminary template catalog, portrait frame, four nameplates, journal pin and module icon. Runtime integration pending.
+- Added thirteen original fantasy evidence illustrations, preliminary template catalog, portrait frame, four nameplates, journal pin and module icon. Integrated template and board functionality.
+
+- Added native fantasy board scenes, twelve layout-defined positions, public subject display, journal pins, clear and repair, dynamic evidence templates and FilePicker browsing. Live validation pending.

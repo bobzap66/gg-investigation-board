@@ -18,7 +18,7 @@ test("public snapshot is a whitelist, never a private draft or journal ID",()=>{
   const d=draftData("a","e",{title:"<Test>",description:"<script>Visible",image:"art.webp",gmNotes:"SECRET",extra:"LEAK"});
   const p=snapshotData({...d,privateJournalId:"HIDDEN",secret:"LEAK"});
   const data=journalData(p);
-  assert.deepEqual(Object.keys(p).sort(),["schema","kind","investigationId","evidenceId","sourceRevision","title","description","image","templateId"].sort());
+  assert.deepEqual(Object.keys(p).sort(),["schema","kind","investigationId","evidenceId","sourceRevision","title","description","image","templateId","values"].sort());
   assert.equal(data.ownership.default,0);
   assert.equal(data.pages.length,2);
   assert.ok(data.pages[0].text.content.includes("&lt;script&gt;"));
