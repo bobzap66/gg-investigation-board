@@ -109,7 +109,7 @@ function boardScene(caseId){caseDoc(caseId);return resolveBoard(game.scenes.cont
 export function boardStatus(caseId){
   requireGM();const c=getRecord(caseDoc(caseId)),scene=boardScene(caseId),layout=getLayout(c.board.layoutId);
   const records=listEvidence(caseId);
-  return {sceneId:scene?.id??null,slots:layout.slots.map((s,i)=>{const p=c.board.placements?.find(x=>x.slot===s.id);return {id:s.id,label:"Position "+(i+1)+(p?" — "+(records.find(r=>r.evidenceId===p.evidenceId)?.title??"missing evidence"):" — empty")};}),subject:c.board.subject??{}};
+  return {sceneId:scene?.id??null,shared:scene?.navigation===true&&scene?.ownership?.default>=LEVEL.observer,publicName:scene?.navName||scene?.name||"",slots:layout.slots.map((s,i)=>{const p=c.board.placements?.find(x=>x.slot===s.id);return {id:s.id,occupied:!!p,label:"Position "+(i+1)+(p?" — "+(records.find(r=>r.evidenceId===p.evidenceId)?.title??"missing evidence"):" — empty")};}),subject:c.board.subject??{}};
 }
 async function saveBoard(entry,board){
   const old=getRecord(entry);
@@ -170,3 +170,19 @@ export async function repairBoard(caseId){return exclusive(async()=>{
   await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
   return {count,skipped};
 });}
+
+export async function shareBoard(caseId,rawName){return exclusive(async()=>{
+  const scene=boardScene(caseId);
+  if(!scene)throw Error("Create a board first.");
+  const name=String(rawName??"").trim().slice(0,100);
+  if(!name)throw Error("Enter a player-facing board name.");
+  await scene.update({name,navName:name,navigation:true,"ownership.default":LEVEL.observer});
+});}
+export async function publishAndPlace(caseId,slot,evidenceId,expected){
+  // Validate all references first. If scene rendering fails, retain the published journal and intended placement for repair.
+  requireWriter();const c=getRecord(caseDoc(caseId));
+  if(!boardScene(caseId))throw Error("Create a board first.");
+  if(!getLayout(c.board.layoutId).slots.some(s=>s.id===slot))throw Error("Choose a valid position.");
+  await publishEvidence(caseId,evidenceId,expected);
+  try{await placeEvidence(caseId,slot,evidenceId);}catch(e){throw Error("Evidence published; placement incomplete. Refresh and repair or place manually. "+e.message);}
+}

@@ -14,3 +14,5 @@
 - Added thirteen original fantasy evidence illustrations, preliminary template catalog, portrait frame, four nameplates, journal pin and module icon. Integrated template and board functionality.
 
 - Added native fantasy board scenes, twelve layout-defined positions, public subject display, journal pins, clear and repair, dynamic evidence templates and FilePicker browsing. Live validation pending.
+
+- Session-ready pass: read-only discovered evidence browser with search, artwork inspection, board navigation and fit; explicit board sharing, GM search, Publish & Place, persistent clue labels and scoped cleanup.

@@ -6,7 +6,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage
+    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
@@ -23,13 +23,16 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const templates=catalog.templates.map(t=>({...t,selected:t.id===template.id}));
     const fields=template.fields.map(f=>({...f,value:evidence?.values?.[f.id]??""}));
     const board=current?service.boardStatus(this.caseId):null;
+    if(board?.slots?.length){const first=board.slots.find(s=>!s.occupied);if(first)first.selected=true;}
     const publicEvidence=records.filter(e=>e.published);
     this.caseRevision=current?.revision??null;this.evidenceRevision=evidence?.revision??null;
     return {...await super._prepareContext(options),cases:cases.map(c=>({...c,selected:c.investigationId===this.caseId})),current,records:records.map(e=>({...e,selected:e.evidenceId===this.evidenceId})),evidence,templates,fields,board,publicEvidence,hasCase:!!current,hasEvidence:!!evidence};
   }
   async _onRender(context,options){
     await super._onRender(context,options);
-    this.element.querySelectorAll("input,textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    this.element.querySelectorAll("input:not([name=gmSearch]),textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    const search=this.element.querySelector("[name=gmSearch]");
+    search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();for(const el of this.element.querySelectorAll(".ggib-item"))el.hidden=!el.textContent.toLowerCase().includes(q);});
     const templateSelect=this.element.querySelector("[name=templateId]");
     const updateTemplate=()=>{const t=templateFor(templateSelect.value);for(const f of t.fields){const label=this.element.querySelector('[data-field-label="'+f.id+'"]');if(label)label.textContent=f.label;}const img=this.element.querySelector("[data-template-preview]");if(img)img.src=templateImage(t.id);};
     templateSelect?.addEventListener("change",()=>{this.dirty=true;updateTemplate();});
@@ -83,7 +86,16 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     const Picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
     new Picker({type:"image",current:field.value,callback:path=>{field.value=path;this.dirty=true;}}).browse();
   }
+  static async shareBoard(){
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Share investigation board"},content:"<p>Make this board available in player scene navigation with the supplied public name? This does not publish private evidence or activate the scene. Other unsaved changes will be discarded.</p>",rejectClose:false}))return;
+    await this.run(async()=>{await service.shareBoard(this.caseId,this.value("publicBoardName"));ui.notifications.info("Board shared in scene navigation.");});
+  }
+  static async publishAndPlace(){
+    if(this.dirty){ui.notifications.warn("Save or discard edits before publication.");return;}
+    await this.run(async()=>{await service.publishAndPlace(this.caseId,this.value("boardSlot"),this.evidenceId,this.evidenceRevision);ui.notifications.info("Evidence published and placed.");},{keepOnError:false});
+  }
+  static async installMacro(){if(this.dirty){ui.notifications.warn("Save changes first.");return;}await this.run(async()=>{await game.modules.get(MODULE_ID).api.installGMMacro();ui.notifications.info("GM shortcut available in Macros.");});}
   static async refresh(){if(!await this.discard())return;await this.run(async()=>{});}
   async close(options={}){if(this.busy)return this;if(!await this.discard())return this;return super.close(options);}
 }
-export async function openManager(){requireGM();app??=new InvestigationManager();return app.render({force:true});}
+export async function openManager(){requireGM();app??=new InvestigationManager();if(app.rendered){app.bringToFront();return app;}const caseId=globalThis.canvas?.scene?.getFlag(MODULE_ID,"boardInvestigation");if(caseId){app.caseId=caseId;app.creating=false;app.evidenceId=null;}return app.render({force:true});}

@@ -1,0 +1,12 @@
+<section class="ggib-body">
+  <div class="ggib-toolbar"><select name="case" aria-label="Investigation filter"><option value="">All discovered evidence</option>{{#each boards}}<option value="{{caseId}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select><button type="button" data-action="refresh" title="Refresh"><i class="fa-solid fa-rotate"></i></button>{{#if onBoard}}<button type="button" data-action="fit">Fit board</button>{{/if}}</div>
+  {{#if boards.length}}<fieldset><legend>Available investigation boards</legend><div class="ggib-board-links">{{#each boards}}<button type="button" data-action="board" data-id="{{id}}">{{name}}</button>{{/each}}</div></fieldset>{{/if}}
+  <div class="ggib-toolbar"><input name="search" placeholder="Search discovered evidence" value="{{query}}" aria-label="Search"><select name="filter" aria-label="Placement filter"><option value="all">All</option><option value="placed">On board</option><option value="unplaced">Not on board</option></select></div>
+  <p><span data-count>0</span> discovered clues matching your filters.</p>
+  <div class="ggib-player-list">
+    {{#each evidence}}<article data-evidence-row="{{id}}" {{#if hidden}}hidden{{/if}}>
+      {{#if image}}<button type="button" class="ggib-art-button" data-action="inspect" data-id="{{id}}" title="Enlarge artwork"><img src="{{image}}" alt=""></button>{{/if}}
+      <div><strong>{{title}}</strong><small>{{category}} · {{#if placed}}On board{{else}}Journal only{{/if}}</small><div class="ggib-toolbar"><button type="button" data-action="open" data-id="{{id}}">Read journal</button>{{#if image}}<button type="button" data-action="inspect" data-id="{{id}}">Inspect artwork</button>{{/if}}</div></div>
+    </article>{{else}}<p>No discovered evidence yet.</p>{{/each}}
+  </div>
+</section>

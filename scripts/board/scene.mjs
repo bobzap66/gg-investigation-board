@@ -6,7 +6,7 @@ export const BOARD="boardInvestigation";
 const flag=(caseId,slot,extra={})=>({[MODULE_ID]:{[PLACE]:{investigationId:caseId,slot,...extra}}});
 const themePath=name=>ROOT+"assets/themes/fantasy/"+name;
 export function makeBoardData(caseId){
-  return {name:"Investigation Board",navigation:false,active:false,width:theme.width,height:theme.height,padding:0,tokenVision:false,grid:{type:0,size:100,distance:5,units:"ft"},backgroundColor:"#50331d",levels:[{name:"Main",elevation:{bottom:0,top:100},background:{src:ROOT+theme.background}}],flags:{[MODULE_ID]:{[BOARD]:caseId}}};
+  return {name:"Investigation Board",navigation:false,ownership:{default:0},active:false,width:theme.width,height:theme.height,padding:0,tokenVision:false,grid:{type:0,size:100,distance:5,units:"ft"},backgroundColor:"#50331d",levels:[{name:"Main",elevation:{bottom:0,top:100},background:{src:ROOT+theme.background}}],flags:{[MODULE_ID]:{[BOARD]:caseId}}};
 }
 export function resolveBoard(scenes,caseId){
   const matches=Array.from(scenes).filter(s=>s.getFlag?.(MODULE_ID,BOARD)===caseId);
@@ -32,6 +32,8 @@ export async function renderEvidence(scene,caseId,slotId,journal,record,layoutId
   const flags=flag(caseId,slotId,{evidenceId:record.evidenceId,journalId:journal.id});
   await clearRegion(scene,caseId,slotId);
   await scene.createEmbeddedDocuments("Tile",[{name:record.title,...rect,...level,texture:topLeftTexture(src),locked:true,hidden:false,flags}]);
+  const labelWidth=Math.max(20,box.width-pin-6),text=record.title.length>44?record.title.slice(0,41)+"…":record.title;
+  await scene.createEmbeddedDocuments("Drawing",[{name:"Evidence label",x:box.x+2,y:box.y+box.height-labelH,...level,shape:{type:"r",width:labelWidth,height:labelH},text,fontSize:Math.max(10,Math.min(16,Math.floor(labelWidth/Math.max(12,text.length)*1.6))),textColor:"#fff1d5",textAlpha:1,strokeWidth:0,strokeAlpha:0,fillType:1,fillColor:"#342014",fillAlpha:.85,locked:true,hidden:false,interface:true,flags}]);
   await scene.createEmbeddedDocuments("Note",[{x:box.x+box.width-pin/2,y:box.y+box.height-pin/2,...level,entryId:journal.id,texture:{src:themePath("journal-pin.webp")},text:record.title,textColor:"#fff1d5",iconSize:pin,global:true,locked:true,flags}]);
 }
 export async function renderSubject(scene,caseId,subject,layoutId){
