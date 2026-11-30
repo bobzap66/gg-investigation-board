@@ -1,0 +1,47 @@
+name: Import Sci-Fi theme artwork
+on:
+  push:
+    branches: [feature/case-portability]
+    paths: ['.github/workflows/import-scifi-art.yml','gg-investigation-board-scifi-asset-pack.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: ggib-scifi-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/case-portability'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/case-portability
+      - uses: actions/checkout@v4
+        with:
+          repository: bobzap66/gg-murder-in-metal-city
+          ref: c27e9dd099db4905160797b32f17d6abc116c1c5
+          path: .mimc-source
+          persist-credentials: false
+      - name: Validate and import approved artwork
+        id: import
+        run: |
+          set -euo pipefail
+          if [ ! -f gg-investigation-board-scifi-asset-pack.zip ]; then
+            echo 'No pending archive.'
+            exit 0
+          fi
+          python3 tools/import-scifi-art.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/themes/scifi assets/evidence/scifi ATTRIBUTION.md CHANGELOG.md
+          git rm gg-investigation-board-scifi-asset-pack.zip
+          git commit -m 'Import verified Sci-Fi artwork and generic MIMC templates'
+          git push origin HEAD:feature/case-portability
+          echo 'imported=true' >> "$GITHUB_OUTPUT"
+      - name: Validate imported branch without publishing
+        if: steps.import.outputs.imported == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref feature/case-portability
