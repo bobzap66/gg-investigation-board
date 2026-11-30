@@ -354,19 +354,22 @@ async function importCaseCore(raw,{restoreProgress=false}={}){
         if(!scene)throw Error("Could not restore board.");
         await saveBoard(caseEntry,{...getRecord(caseEntry).board,sceneId:scene.id});
       }
+      if(scene){
+        // Stage the exact projection while the new scene and journals are still private.
+        // Do not project any pending reservations or private subject plans.
+        const state=getRecord(caseEntry);
+        for(const p of state.board.placements){
+          const pub=one(pubs.filter(d=>getRecord(d).evidenceId===p.evidenceId),"Restored snapshot");
+          await renderEvidence(scene,caseId,p.slot,pub,renderRecord(pub),state.board.layoutId);
+        }
+        await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
+      }
       // Explicit progress restore grants standard observer access, not source-world user IDs.
       for(const doc of pubs){
         await doc.update({"ownership.default":LEVEL.observer});
         if(!isPublished(doc,players()))throw Error("Could not restore publication permissions.");
       }
       if(scene){
-        // Rebuild ONLY the saved visible projection; pending reservations stay pending.
-        const state=getRecord(caseEntry);
-        for(const p of state.board.placements){
-          const pub=publishedEntry(caseId,p.evidenceId);
-          await renderEvidence(scene,caseId,p.slot,pub,renderRecord(pub),state.board.layoutId);
-        }
-        await renderSubject(scene,caseId,state.board.subject,state.board.layoutId);
         if(progress.shared)await scene.update({name:boardSceneName(progress.publicName),navName:progress.publicName,navigation:true,"ownership.default":LEVEL.observer});
         else if(progress.publicName)await scene.update({navName:progress.publicName});
       }

@@ -113,7 +113,7 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.ok(!JSON.stringify(getRecord(publishedBeforeScene)).includes("secret"));
   globalThis.Image=class{set src(value){this.naturalWidth=100;this.naturalHeight=100;queueMicrotask(()=>this.onload());}};
   foundry.documents.Scene={create:async data=>{
-    const sc={...data,id:"board-test",initialLevel:{id:"level",elevation:{bottom:0},background:{src:data.levels[0].background.src}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
+    const sc={...data,id:"board-"+(++seq),initialLevel:{id:"level",elevation:{bottom:0},background:{src:data.levels[0].background.src}},tiles:{contents:[]},notes:{contents:[]},drawings:{contents:[]},
       getFlag(ns,k){return this.flags?.[ns]?.[k];},
       async delete(){game.scenes.contents.splice(game.scenes.contents.indexOf(this),1);},
       async update(p){apply(this,p);return this;},
@@ -179,6 +179,31 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.deepEqual(placed(),[clue.evidenceId]);
   await svc.setSubject(pc,{name:"Public subject"});
   assert.ok(sc.drawings.contents.some(x=>x.text==="Public subject"));
+  // Restore a populated shared board, including a different private subject and a pending reservation.
+  await svc.savePrivateSubject(pc,{name:"UNREVEALED SUBJECT"});
+  const plannedBackupClue=await svc.saveEvidence(pc,null,{title:"UNREVEALED BOARD CLUE"});
+  await svc.assignPrivatePosition(pc,"slot-12",plannedBackupClue.evidenceId);
+  const boardBackup=svc.exportInvestigationBackup(pc);
+  assert.equal(boardBackup.progress.shared,true);
+  assert.equal(boardBackup.progress.publicName,"Public case");
+  const boardCopy=await svc.importCasePackage(boardBackup,{restoreProgress:true});
+  const copiedScene=game.scenes.contents.find(x=>x.id===boardCopy.board.sceneId);
+  assert.notEqual(copiedScene.id,sc.id);
+  assert.equal(copiedScene.active,false);
+  assert.equal(copiedScene.navigation,true);
+  assert.equal(copiedScene.ownership.default,2);
+  assert.equal(copiedScene.navName,"Public case");
+  assert.equal(copiedScene.notes.contents.length,1);
+  assert.notEqual(copiedScene.notes.contents[0].entryId,sc.notes.contents[0].entryId);
+  assert.equal(copiedScene.drawings.contents.find(x=>x.name==="Subject name").text,"Public subject");
+  assert.equal(boardCopy.board.plannedSubject.name,"UNREVEALED SUBJECT");
+  assert.ok(!JSON.stringify(copiedScene).includes("UNREVEALED"));
+  assert.equal(svc.boardStatus(boardCopy.investigationId).slots[11].reserved,true);
+  assert.equal(svc.listEvidence(boardCopy.investigationId).filter(x=>x.published).length,2);
+  assert.deepEqual(placed(),[clue.evidenceId]);
+  await svc.deleteInvestigation(boardCopy.investigationId,svc.previewDeletion(boardCopy.investigationId).confirmation);
+  await svc.clearPrivatePosition(pc,"slot-12");
+  await svc.deleteEvidence(pc,plannedBackupClue.evidenceId,svc.previewDeletion(pc,plannedBackupClue.evidenceId).confirmation);
   // Deletion: stale previews, protected scene objects, scoped cleanup and empty cases.
   const reserved=await svc.saveEvidence(pc,null,{title:"Unpublished test"});
   await svc.assignPrivatePosition(pc,"slot-3",reserved.evidenceId);
