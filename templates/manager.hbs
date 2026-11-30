@@ -5,6 +5,11 @@
     <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
     <button type="button" data-action="installMacro" title="Install GM shortcut"><i class="fa-solid fa-bolt"></i></button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
   </div>
+  <fieldset><legend>Portable investigation (JSON)</legend>
+    <label>Import file <input type="file" name="casePackage" accept=".json,application/json"></label>
+    <div class="ggib-toolbar"><button type="button" data-action="importCase">Import as private case</button>{{#if hasCase}}<button type="button" data-action="exportCase">Export private case</button>{{/if}}</div>
+    <p class="ggib-hint">Preparation packages contain GM secrets. Import creates new private drafts. External artwork must already exist.</p>
+  </fieldset>
   {{#if blocked.length}}<fieldset><legend>Private records need attention</legend><p>These journals were excluded because their ownership could allow non-GM access. In the Journal directory, check ownership of the entry and every page. Restore player access to None (or inherit from a private entry), then refresh. No records have been deleted or changed.</p>{{#each blocked}}<p>{{name}} ({{id}})</p>{{/each}}</fieldset>{{/if}}
   <fieldset>
     <legend>Private investigation</legend>

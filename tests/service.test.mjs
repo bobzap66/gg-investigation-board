@@ -81,6 +81,14 @@ test("independent cases, explicit publication, stale edit protection and scoped 
   assert.notEqual(republished.id,pub.id);
   await svc.withdrawEvidence(a.investigationId,d.evidenceId);
   assert.equal(svc.listEvidence(a.investigationId)[0].hasSnapshot,false);
+  const exported=svc.exportCasePackage(b.investigationId);
+  assert.equal(exported.evidence.length,1);
+  const imported=await svc.importCasePackage(exported);
+  assert.notEqual(imported.investigationId,b.investigationId);
+  assert.equal(svc.listEvidence(imported.investigationId)[0].published,false);
+  assert.equal(svc.listEvidence(imported.investigationId)[0].description,"Other");
+  assert.notEqual(svc.listEvidence(imported.investigationId)[0].evidenceId,other.evidenceId);
+  assert.equal(pubB.ownership.default,2);
   game.user=player;
   assert.throws(()=>svc.listInvestigations());
   await assert.rejects(svc.createInvestigation({name:"Unauthorized"}));

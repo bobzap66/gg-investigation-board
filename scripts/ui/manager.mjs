@@ -1,3 +1,5 @@
+import {parseCasePackage} from "../core/portability.mjs";
+import {escapeHTML} from "../core/records.mjs";
 import {ROOT,MODULE_ID} from "../constants.mjs";
 import {catalog,templateFor,templateImage,artworkChoices} from "../core/catalog.mjs";
 import * as service from "../core/service.mjs";
@@ -7,7 +9,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 let app;
 export class InvestigationManager extends HandlebarsApplicationMixin(ApplicationV2){
   static DEFAULT_OPTIONS={id:"gg-investigation-board-manager",classes:["ggib-manager"],window:{title:"Greene Gaming — Investigation Board",resizable:true},position:{width:850,height:730},actions:{
-    newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
+    importCase:InvestigationManager.importCase,exportCase:InvestigationManager.exportCase,newCase:InvestigationManager.newCase,saveCase:InvestigationManager.saveCase,newEvidence:InvestigationManager.newEvidence,selectEvidence:InvestigationManager.selectEvidence,saveEvidence:InvestigationManager.saveEvidence,publish:InvestigationManager.publish,withdraw:InvestigationManager.withdraw,openJournal:InvestigationManager.openJournal,refresh:InvestigationManager.refresh,createBoard:InvestigationManager.createBoard,viewBoard:InvestigationManager.viewBoard,place:InvestigationManager.place,clearPlacement:InvestigationManager.clearPlacement,repairBoard:InvestigationManager.repairBoard,setSubject:InvestigationManager.setSubject,pickImage:InvestigationManager.pickImage,shareBoard:InvestigationManager.shareBoard,publishAndPlace:InvestigationManager.publishAndPlace,installMacro:InvestigationManager.installMacro
   }};
   static PARTS={body:{template:ROOT+"templates/manager.hbs"}};
   caseId=null;evidenceId=null;caseRevision=null;evidenceRevision=null;dirty=false;busy=false;creating=false;
@@ -32,7 +34,7 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
   }
   async _onRender(context,options){
     await super._onRender(context,options);
-    this.element.querySelectorAll("input:not([name=gmSearch]),textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
+    this.element.querySelectorAll("input:not([name=gmSearch]):not([name=casePackage]),textarea,[name=templateId]").forEach(el=>el.addEventListener("input",()=>{this.dirty=true;}));
     const search=this.element.querySelector("[name=gmSearch]");
     search?.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();for(const el of this.element.querySelectorAll(".ggib-item"))el.hidden=!el.textContent.toLowerCase().includes(q);});
     const templateSelect=this.element.querySelector("[name=templateId]");
@@ -61,6 +63,29 @@ export class InvestigationManager extends HandlebarsApplicationMixin(Application
     let success=false;
     try{await fn();this.dirty=false;success=true;}catch(e){console.error(MODULE_ID,e);ui.notifications.error(e.message??String(e));}
     finally{this.busy=false;controls.forEach(e=>e.disabled=false);if(this.rendered&&(success||!keepOnError)){try{await this.render();}catch(e){console.error(MODULE_ID,e);ui.notifications.error("Manager refresh failed: "+(e.message??String(e)));}}}
+  }
+  static async importCase(){
+    if(this.busy||!await this.discard())return;
+    const file=this.element.querySelector("[name=casePackage]")?.files?.[0];
+    if(!file){ui.notifications.warn("Choose an investigation JSON file first.");return;}
+    if(file.size>8*1024*1024){ui.notifications.error("Investigation JSON exceeds 8 MiB.");return;}
+    let data;
+    try{data=parseCasePackage(await file.text());}catch(e){ui.notifications.error("Invalid investigation JSON: "+e.message);return;}
+    const paths=new Set([data.board.subject.image,...data.evidence.map(e=>e.image)].filter(p=>p&&!p.startsWith(ROOT)));
+    if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Import private investigation"},content:"<p><strong>"+escapeHTML(data.case.name)+"</strong></p><p>"+data.evidence.length+" private drafts; "+data.board.placements.length+" planned positions; "+paths.size+" external artwork references. Custom assets must already exist in this world.</p><p>A new private case will be created. No existing records will be overwritten and nothing will be published. Plans are stored privately for later use.</p>",rejectClose:false}))return;
+    await this.run(async()=>{const c=await service.importCasePackage(data);this.caseId=c.investigationId;this.evidenceId=null;this.creating=false;ui.notifications.info("Private investigation imported.");});
+  }
+  static async exportCase(){
+    if(this.dirty){ui.notifications.warn("Save or discard changes before exporting.");return;}
+    try{
+      const data=service.exportCasePackage(this.caseId);
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:"Export private investigation"},content:"<p>This JSON contains ALL private evidence and GM notes. Keep it away from players. Published progress is not preserved; image files are not included.</p>",rejectClose:false}))return;
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+      if(blob.size>8*1024*1024)throw Error("Investigation JSON exceeds 8 MiB.");
+      const url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download=(data.case.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||"investigation")+".json";
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){ui.notifications.error(e.message??String(e));}
   }
   static async newCase(){if(!await this.discard())return;await this.run(async()=>{this.creating=true;this.caseId=null;this.evidenceId=null;});}
   static async saveCase(){

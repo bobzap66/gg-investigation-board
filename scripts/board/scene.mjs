@@ -1,3 +1,4 @@
+import {subjectFontSize} from "./subject-label.mjs";
 import {MODULE_ID,ROOT,PLACE} from "../constants.mjs";
 import {theme} from "../core/catalog.mjs";
 import {getLayout} from "./layouts.mjs";
@@ -53,6 +54,6 @@ export async function renderSubject(scene,caseId,subject,layoutId){
   if(subject.name){
     const plate=fitImage({x:box.x,y:box.y+Math.round(box.height*.84),width:box.width,height:Math.round(box.height*.16)},1000,176);
     await scene.createEmbeddedDocuments("Tile",[{name:"Subject nameplate",...plate,...level,sort:20,texture:topLeftTexture(themePath("nameplate-simple.webp")),locked:true,hidden:false,flags}]);
-    await scene.createEmbeddedDocuments("Drawing",[{name:"Subject name",x:plate.x,y:plate.y,...level,shape:{type:"r",width:plate.width,height:plate.height},text:subject.name,fontSize:Math.min(22,Math.round(plate.height*.55)),textColor:"#392619",textAlpha:1,strokeWidth:0,strokeAlpha:0,fillType:0,locked:true,hidden:false,interface:true,flags}]);
+    await scene.createEmbeddedDocuments("Drawing",[{name:"Subject name",x:plate.x,y:plate.y,...level,shape:{type:"r",width:plate.width,height:plate.height},text:subject.name,fontSize:subjectFontSize(plate.width,plate.height,subject.name),textColor:"#24180e",textAlpha:1,strokeWidth:0,strokeAlpha:0,fillType:0,locked:true,hidden:false,interface:true,flags}]);
   }
 }
