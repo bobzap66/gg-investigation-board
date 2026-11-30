@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "generator": "OpenAI image generation",
+  "license": "MIT to the extent Greene Gaming holds licensable rights",
+  "date": "2026-11-30",
+  "assets": [
+    {
+      "path": "assets/evidence/correspondence.webp",
+      "width": 424,
+      "height": 282,
+      "sha256": "7e99b29a0d4cca141e3aa9dbebffdf3bc4603f7b197c76fd35e4bf60cdc793cb",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/diary.webp",
+      "width": 425,
+      "height": 343,
+      "sha256": "6e6f0b0d731608e293a29635be21e830aa336a7a0c8b65f7d95ec1c9035488fd",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/map.webp",
+      "width": 446,
+      "height": 341,
+      "sha256": "8d008f89c589cc908f84b659ada0ba162e3d97885c918dee28104e90e0c0168c",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/portrait.webp",
+      "width": 394,
+      "height": 328,
+      "sha256": "ad7e48d23a558a0a042df9ed57229c90765408682e488a7d533690df5064a524",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/analysis.webp",
+      "width": 452,
+      "height": 328,
+      "sha256": "df95f366cea1c96015f9038ab1c63b86ad0e42fcc5f82a3e100772efd08189e5",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/symbol.webp",
+      "width": 427,
+      "height": 326,
+      "sha256": "a1cb5f33d58c80d6e874fdd35734bd54aa3f1f4a9ec7e38ca57bde200e305c54",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/wanted.webp",
+      "width": 368,
+      "height": 369,
+      "sha256": "f9707a9fc4c8b1c138b951c94d1c229a6d15b82cba6aa7760cfceeb9b4b378b7",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/official.webp",
+      "width": 420,
+      "height": 372,
+      "sha256": "2604adeaf8ef2f8c1c48a3f32fa2e188517878e3e47e773ea1f2ff9273eba14a",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/ledger.webp",
+      "width": 419,
+      "height": 372,
+      "sha256": "2ee07927f742e7ce1a4572e73bb8b33b0e04bde05025e63df48dcb3e61e4f1e7",
+      "source": "2d353b97-a2be-48a6-bda5-a67aa30dc390",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/physical.webp",
+      "width": 671,
+      "height": 514,
+      "sha256": "bc710a50cabed7e1cf8c7e8f00543a09315e727314bb232e31467b8f0dd2cc7b",
+      "source": "27924672-ef53-45e4-9126-046bfbb06b36",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/witness.webp",
+      "width": 668,
+      "height": 517,
+      "sha256": "0677bcc7c720533679666a72c4a04ac7fad7d15c9976a78b5c1193148afe8fd2",
+      "source": "27924672-ef53-45e4-9126-046bfbb06b36",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/artifact.webp",
+      "width": 667,
+      "height": 516,
+      "sha256": "12341317ee056fadfe6ae6a70c33ca3a29e61979f3b9413cf087d3d22933b514",
+      "source": "27924672-ef53-45e4-9126-046bfbb06b36",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/evidence/generic.webp",
+      "width": 675,
+      "height": 511,
+      "sha256": "4c6eea286ecf1d568849993414fbe899d983188cc486fcf24d2332fbe29a6079",
+      "source": "27924672-ef53-45e4-9126-046bfbb06b36",
+      "processing": "Cropped from generated contact sheet; connected dark sheet background removed; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/subject-frame.webp",
+      "width": 750,
+      "height": 1000,
+      "sha256": "b9afb44812197389619705d65525af0aeeb07205d19b49541cdf9b08b8dcbd7c",
+      "source": "97663474-c390-4cd5-bffc-99758bddf6b8",
+      "processing": "Resized preserving aspect ratio and existing alpha; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/journal-pin.webp",
+      "width": 256,
+      "height": 256,
+      "sha256": "f1bf19db2dfa05a314cb5a1aa3787690908d45eadef2a2ca14329765803a491a",
+      "source": "d924d6c2-cde8-4fa7-acbd-c5535fca6358",
+      "processing": "Resized preserving aspect ratio and existing alpha; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/module-icon.webp",
+      "width": 512,
+      "height": 512,
+      "sha256": "45011554753c2b914c9b4fdc817ab88caf872c4a680c86a36588832640d03ab5",
+      "source": "a1b89d16-1049-429d-ae51-d1854f747431",
+      "processing": "Resized preserving aspect ratio and existing alpha; WebP.",
+      "alpha": false
+    },
+    {
+      "path": "assets/themes/fantasy/nameplate-simple.webp",
+      "width": 1000,
+      "height": 176,
+      "sha256": "19cf921cdf34cebdc06d2c3ff57471fed63e8d7535cc1aa8a897cb5563e4cad5",
+      "source": "c68822aa-fc90-42d8-81e9-a9a1faf30462",
+      "processing": "Cropped individual banner, preserved alpha; resized preserving aspect ratio; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/nameplate-scroll.webp",
+      "width": 1000,
+      "height": 180,
+      "sha256": "e50e7334fb9847389f227b905613de56e87cdf1dfbde71f9511460deb672674e",
+      "source": "c68822aa-fc90-42d8-81e9-a9a1faf30462",
+      "processing": "Cropped individual banner, preserved alpha; resized preserving aspect ratio; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/nameplate-sealed.webp",
+      "width": 1000,
+      "height": 193,
+      "sha256": "b510109c966b11bc8b12f69c9b2e54f78199855623125836dabb7eb321e0ae24",
+      "source": "c68822aa-fc90-42d8-81e9-a9a1faf30462",
+      "processing": "Cropped individual banner, preserved alpha; resized preserving aspect ratio; WebP.",
+      "alpha": true
+    },
+    {
+      "path": "assets/themes/fantasy/nameplate-ornate.webp",
+      "width": 1000,
+      "height": 211,
+      "sha256": "669f9c486037431d5db4c59ae38c9db179edacca76dabc6013059a879b217cb7",
+      "source": "c68822aa-fc90-42d8-81e9-a9a1faf30462",
+      "processing": "Cropped individual banner, preserved alpha; resized preserving aspect ratio; WebP.",
+      "alpha": true
+    }
+  ],
+  "notes": "Generic fictional imagery. Incidental drawn marks and pseudo-writing are decorative, not clues. No adventure-specific art or text. Subject frame, pin and nameplates retain generated alpha."
+}
