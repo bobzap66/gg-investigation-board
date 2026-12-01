@@ -9,8 +9,8 @@ test("supplemental artwork is bundled and does not replace template defaults",()
   const inventory=JSON.parse(readFileSync("assets/evidence/extras/inventory.json","utf8"));
   assert.deepEqual(supplementalArtwork,inventory.assets.map(a=>({title:a.title,path:a.path})));
   assert.equal(catalog.templates.length,13);
-  assert.equal(artworkChoices().length,21);
-  assert.equal(new Set(artworkChoices().map(a=>a.path)).size,21);
+  assert.equal(artworkChoices("fantasy").length,21);
+  assert.equal(new Set(artworkChoices("fantasy").map(a=>a.path)).size,21);
   for(const a of inventory.assets){
     assert.equal(createHash("sha256").update(readFileSync(a.path)).digest("hex"),a.sha256);
   }

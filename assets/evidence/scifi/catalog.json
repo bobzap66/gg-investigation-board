@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "bobzap66/gg-murder-in-metal-city",
+  "sourceCommit": "c27e9dd099db4905160797b32f17d6abc116c1c5",
+  "templates": [
+    {
+      "id": "recovered-datapad",
+      "title": "Recovered Datapad",
+      "image": "assets/evidence/scifi/recovered-datapad.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Subject or owner"
+        },
+        {
+          "id": "field2",
+          "label": "Contents"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "90f48f0df10305b7403d88c1a05c3d51181ff3a52cefe10f5a49fcf3c09b2ecb"
+    },
+    {
+      "id": "drone-scan",
+      "title": "Drone Programming Scan",
+      "image": "assets/evidence/scifi/drone-scan.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Drone designation"
+        },
+        {
+          "id": "field2",
+          "label": "Programming findings"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "ddea14bc12d06c7c6db7796f357da14f9c1e9fce7c8fdd3903036c9a2f04a8d1"
+    },
+    {
+      "id": "query-log",
+      "title": "Query Log",
+      "image": "assets/evidence/scifi/query-log.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Log source"
+        },
+        {
+          "id": "field2",
+          "label": "Relevant queries"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "4f9bf55970cfb86d5a00e403143b7a1c9194f5927b6e601b4fc865006b8c84ab"
+    },
+    {
+      "id": "storage-cache",
+      "title": "Storage Cache",
+      "image": "assets/evidence/scifi/storage-cache.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Location"
+        },
+        {
+          "id": "field2",
+          "label": "Recovered contents"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "c8b442f50757ef73b8a298d2cca3fe4ff15b90acc45bd8572f09dcc71eaf6db3"
+    },
+    {
+      "id": "memory-log",
+      "title": "Memory Log",
+      "image": "assets/evidence/scifi/memory-log.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Log source"
+        },
+        {
+          "id": "field2",
+          "label": "Recovered memories"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "18ec2ba28ad151f7be45969b524b9c07691cb8a4652096d363fa322c0a314a9f"
+    },
+    {
+      "id": "recovered-communications",
+      "title": "Recovered Communications",
+      "image": "assets/evidence/scifi/recovered-communications.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Origin"
+        },
+        {
+          "id": "field2",
+          "label": "Message contents"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "535c2c221824dbd73bf1a527cc15df85d7e7873199d9fd5be5ddde7b038a8676"
+    },
+    {
+      "id": "witness-transaction",
+      "title": "Witness / Transaction",
+      "image": "assets/evidence/scifi/witness-transaction.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Witness or subject"
+        },
+        {
+          "id": "field2",
+          "label": "Transaction details"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "3bf00036ce752c6286d2aa1151f62da96a62617273c0221ddd0875daf9934a32"
+    },
+    {
+      "id": "dispatch-anomaly",
+      "title": "Security Dispatch Anomaly",
+      "image": "assets/evidence/scifi/dispatch-anomaly.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Dispatch record"
+        },
+        {
+          "id": "field2",
+          "label": "Observed discrepancy"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "c8f41d6f34652a263c8fabc0469a60496c3f1856ebda7b54c5b1a835f194a3f0"
+    },
+    {
+      "id": "security-footage",
+      "title": "Compromised Security Footage",
+      "image": "assets/evidence/scifi/security-footage.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Recording source"
+        },
+        {
+          "id": "field2",
+          "label": "Key observations"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "70f3198abe9b13026994aa028c4593b76c0bffebcdbe19c040d352494d49cf38"
+    },
+    {
+      "id": "access-authorization",
+      "title": "Access Authorization",
+      "image": "assets/evidence/scifi/access-authorization.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Access record"
+        },
+        {
+          "id": "field2",
+          "label": "User or origin"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "0178d58e8b26606fbe6b1875a50ff4ec749fceebcebc7473fd798a253490af46"
+    },
+    {
+      "id": "archive-analysis",
+      "title": "Archive Crime Scene Analysis",
+      "image": "assets/evidence/scifi/archive-analysis.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Scene location"
+        },
+        {
+          "id": "field2",
+          "label": "Forensic findings"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "bb302868ba40d41fa452cb317b102afab4ff5b503bf32ce3db1cb51b8d0312ac"
+    },
+    {
+      "id": "forensic-analysis",
+      "title": "Forensic Analysis",
+      "image": "assets/evidence/scifi/forensic-analysis.webp",
+      "fields": [
+        {
+          "id": "field1",
+          "label": "Scene details"
+        },
+        {
+          "id": "field2",
+          "label": "Evidence collected"
+        },
+        {
+          "id": "field3",
+          "label": "Investigator notes"
+        }
+      ],
+      "sha256": "b69d2b9263d9e574072f6e0521b850849bc1ec331be27e7a731b1e7961f07b93"
+    }
+  ]
+}

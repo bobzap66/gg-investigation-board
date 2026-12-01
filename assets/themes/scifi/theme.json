@@ -1,0 +1,109 @@
+{
+  "id": "scifi",
+  "name": "Cyber-Noir Investigation Board",
+  "background": "assets/themes/scifi/board.webp",
+  "width": 1672,
+  "height": 941,
+  "layoutId": "scifi-standard",
+  "slots": [
+    {
+      "id": "slot-1",
+      "x": 0.198565,
+      "y": 0.091392,
+      "width": 0.181818,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-2",
+      "x": 0.169856,
+      "y": 0.252922,
+      "width": 0.181818,
+      "height": 0.099894
+    },
+    {
+      "id": "slot-3",
+      "x": 0.156699,
+      "y": 0.405951,
+      "width": 0.187799,
+      "height": 0.104145
+    },
+    {
+      "id": "slot-4",
+      "x": 0.156699,
+      "y": 0.563231,
+      "width": 0.187799,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-5",
+      "x": 0.172249,
+      "y": 0.722635,
+      "width": 0.192584,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-6",
+      "x": 0.172249,
+      "y": 0.875664,
+      "width": 0.216507,
+      "height": 0.063762
+    },
+    {
+      "id": "slot-7",
+      "x": 0.617225,
+      "y": 0.091392,
+      "width": 0.183014,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-8",
+      "x": 0.648325,
+      "y": 0.252922,
+      "width": 0.181818,
+      "height": 0.099894
+    },
+    {
+      "id": "slot-9",
+      "x": 0.655502,
+      "y": 0.405951,
+      "width": 0.187799,
+      "height": 0.104145
+    },
+    {
+      "id": "slot-10",
+      "x": 0.655502,
+      "y": 0.563231,
+      "width": 0.187799,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-11",
+      "x": 0.633971,
+      "y": 0.722635,
+      "width": 0.19378,
+      "height": 0.10627
+    },
+    {
+      "id": "slot-12",
+      "x": 0.61244,
+      "y": 0.875664,
+      "width": 0.216507,
+      "height": 0.063762
+    }
+  ],
+  "subjectPortrait": {
+    "x": 0.433014,
+    "y": 0.31881,
+    "width": 0.135167,
+    "height": 0.250797
+  },
+  "subjectName": {
+    "x": 0.429426,
+    "y": 0.588735,
+    "width": 0.144737,
+    "height": 0.053135
+  },
+  "integratedSubjectFrame": true,
+  "provenance": "OpenAI image generation for Greene Gaming, 2026-11-30",
+  "sha256": "4e98ca36efdaf11cf391f507fc183a28e7af754f2ff3593f4d70831e3f3aaac5"
+}

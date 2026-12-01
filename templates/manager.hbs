@@ -1,34 +1,56 @@
 <section class="ggib-body">
-  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · Fantasy board</span></header>
+  <header class="ggib-heading"><h2>Investigation Board</h2><span>GM preparation · {{themeLabel}} board</span></header>
   <div class="ggib-toolbar">
-    <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+    <select name="caseSelect" aria-label="Investigation"><option value="">Select investigation</option>{{#each cases}}<option value="{{investigationId}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
     <button type="button" data-action="newCase"><i class="fa-solid fa-plus"></i> New case</button>
     <button type="button" data-action="installMacro" title="Install GM shortcut"><i class="fa-solid fa-bolt"></i></button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
   </div>
+  <label><input type="checkbox" name="showArchived" {{#if showArchived}}checked{{/if}}> Show archived investigations ({{archivedCount}})</label>
+  <nav class="ggib-tabs" aria-label="Investigation manager sections">
+    {{#each tabs}}<button type="button" data-action="selectTab" data-tab="{{id}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" class="{{#if selected}}selected{{/if}}" {{#if disabled}}disabled{{/if}}>{{name}}</button>{{/each}}
+  </nav>
+  {{#if hasCase}}<p class="ggib-summary">{{current.name}} · {{themeLabel}} · {{evidenceCount}} drafts · {{publishedCount}} published{{#if current.archived}} · Archived{{/if}}</p>{{/if}}
   {{#if blocked.length}}<fieldset><legend>Private records need attention</legend><p>These journals were excluded because their ownership could allow non-GM access. In the Journal directory, check ownership of the entry and every page. Restore player access to None (or inherit from a private entry), then refresh. No records have been deleted or changed.</p>{{#each blocked}}<p>{{name}} ({{id}})</p>{{/each}}</fieldset>{{/if}}
+  <section class="ggib-panel" data-ggib-panel="case" {{#unless caseTab}}hidden{{/unless}}>
   <fieldset>
     <legend>Private investigation</legend>
     <label>Name <input name="caseName" value="{{current.name}}" maxlength="160"></label>
+    <label>Theme <select name="caseTheme">{{#each themeChoices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+    {{#if hasCase}}<button type="button" data-action="switchTheme">Apply selected theme</button>{{/if}}
     <label>Description <textarea name="caseDescription" rows="2">{{current.description}}</textarea></label>
     <label>GM notes <textarea name="caseNotes" rows="2">{{current.gmNotes}}</textarea></label>
     <button type="button" data-action="saveCase">Save investigation</button>
+    {{#if hasCase}}<div class="ggib-toolbar"><button type="button" data-action="duplicateCase"><i class="fa-solid fa-copy"></i> Duplicate privately</button><button type="button" data-action="archiveCase">{{#if current.archived}}Restore investigation{{else}}Archive investigation{{/if}}</button></div>
+    {{#if current.archived}}<p class="ggib-hint">Archived in GM manager; existing player access is unchanged.</p>{{/if}}
+    <button type="button" class="ggib-danger" data-action="deleteCase"><i class="fa-solid fa-trash"></i> Delete investigation permanently</button>{{/if}}
   </fieldset>
+  </section>
   {{#if hasCase}}
+  <section class="ggib-panel" data-ggib-panel="board" {{#unless boardTab}}hidden{{/unless}}>
   <fieldset>
     <legend>Investigation board</legend>
     {{#if board.sceneId}}
     <div class="ggib-toolbar"><button type="button" data-action="viewBoard">View board</button><button type="button" data-action="repairBoard">Repair board</button></div>
+    <p class="ggib-hint">Scene: {{board.sceneName}}. Use only spoiler-safe scene names when activating or sharing a board; the native scene name is not private once accessible.</p>
     <label>Public board name <input name="publicBoardName" value="{{board.publicName}}"></label>
     <button type="button" data-action="shareBoard">{{#if board.shared}}Update shared board name{{else}}Share board with players{{/if}}</button>
     <label>Position <select name="boardSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
     <label>Published evidence <select name="boardEvidence">{{#each publicEvidence}}<option value="{{evidenceId}}">{{title}}</option>{{else}}<option value="">No published evidence</option>{{/each}}</select></label>
     <div class="ggib-toolbar"><button type="button" data-action="place">Place evidence</button><button type="button" data-action="clearPlacement">Clear position only</button></div>
-    <label>Public subject name <input name="subjectName" value="{{board.subject.name}}"></label>
-    <label>Public subject artwork <div class="ggib-toolbar"><input name="subjectImage" value="{{board.subject.image}}"><button type="button" data-action="pickImage" data-field="subjectImage">Browse</button></div></label>
-    <button type="button" data-action="setSubject">Apply public subject (blank to clear)</button>
-    {{else}}<button type="button" data-action="createBoard">Create fantasy board</button>{{/if}}
-    <p class="ggib-hint">Activate the board manually in Foundry. Clearing a position does not withdraw the journal.</p>
+    {{else}}<button type="button" data-action="createBoard">Create {{themeLabel}} board</button>{{/if}}
+    <p class="ggib-hint">Activate the board manually in Foundry. Clearing a board position removes its reservation, not the journal.</p>
+    <h3>Private board preparation</h3>
+    <label>Position <select name="planSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+    <label>Evidence draft <select name="planEvidence">{{#each plannedEvidence}}<option value="{{evidenceId}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{else}}<option value="">No drafts</option>{{/each}}</select></label>
+    <div class="ggib-toolbar"><button type="button" data-action="assignPosition">Reserve position privately</button><button type="button" data-action="clearPositionPlan">Remove reservation only</button></div>
+    <p class="ggib-hint">Reservations never create hidden tiles. Publishing a reserved draft places it automatically when a board exists. For already published clues, use Repair Board to apply new reservations. Removing a reservation does not clear a displayed clue.</p>
+    <label>Subject name (private preparation) <input name="subjectName" value="{{board.plannedSubject.name}}"></label>
+    <label>Subject artwork <div class="ggib-toolbar"><input name="subjectImage" value="{{board.plannedSubject.image}}"><button type="button" data-action="pickImage" data-field="subjectImage">Browse</button></div></label>
+    <button type="button" data-action="saveSubjectPlan">Save subject privately</button>
+    {{#if board.sceneId}}<button type="button" data-action="setSubject">Apply public subject (blank to clear)</button>{{/if}}
   </fieldset>
+  </section>
+  <section class="ggib-panel" data-ggib-panel="evidence" {{#unless evidenceTab}}hidden{{/unless}}>
   <div class="ggib-columns">
     <aside class="ggib-list"><h3>Evidence library</h3><input name="gmSearch" placeholder="Filter drafts" aria-label="Filter drafts">
       <button type="button" data-action="newEvidence"><i class="fa-solid fa-plus"></i> New draft</button>
@@ -43,6 +65,7 @@
       <legend>Private evidence draft</legend>
       <label>Title <input name="evidenceTitle" value="{{evidence.title}}" maxlength="160"></label>
       <label>Template <select name="templateId">{{#each templates}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{title}}</option>{{/each}}</select></label>
+      <label>Artwork genre <select name="artworkFilter"><option value="all">All</option><option value="fantasy">Fantasy</option><option value="scifi">Sci-Fi</option></select></label>
       <label>Bundled artwork <select name="bundledArtwork"><option value="">Use template default</option>{{#each artworkChoices}}<option value="{{path}}">{{title}}</option>{{/each}}<option value="__custom__" disabled>Custom artwork path</option></select></label>
       <img data-template-preview class="ggib-preview" alt="Selected evidence artwork">
       {{#each fields}}<label><span data-field-label="{{id}}">{{label}}</span><textarea name="{{id}}" rows="2">{{value}}</textarea></label>{{/each}}
@@ -51,13 +74,36 @@
       <label>GM notes — never published <textarea name="evidenceNotes" rows="4">{{evidence.gmNotes}}</textarea></label>
       <button type="button" data-action="saveEvidence">Save private draft</button>
       {{#if hasEvidence}}
+        <button type="button" class="ggib-danger" data-action="deleteEvidence"><i class="fa-solid fa-trash"></i> Delete evidence permanently</button>
         {{#if evidence.hasSnapshot}}
           {{#if evidence.published}}<button type="button" data-action="openJournal">Open published journal</button>{{/if}}
           <button type="button" class="ggib-danger" data-action="withdraw">Withdraw evidence</button>
-        {{else}}<button type="button" data-action="publish">Publish saved draft</button>{{#if board.sceneId}}<button type="button" data-action="publishAndPlace">Publish &amp; place in selected position</button>{{/if}}{{/if}}
+        {{else}}<button type="button" data-action="publish">{{#if selectedPlanCount}}Publish &amp; reveal reserved positions{{else}}Publish saved draft{{/if}}</button>{{#if board.sceneId}}{{#unless selectedPlanCount}}<label>Publish position <select name="publishSlot">{{#each board.slots}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label><button type="button" data-action="publishAndPlace">Publish &amp; place in selected position</button>{{/unless}}{{/if}}{{/if}}
       {{/if}}
       <p class="ggib-hint">Draft edits do not change published snapshots. Published evidence can be placed on the board.</p>
     </fieldset>
   </div>
+  </section>
   {{/if}}
+  <section class="ggib-panel" data-ggib-panel="portability" {{#unless portabilityTab}}hidden{{/unless}}>
+  <fieldset><legend>Portable investigation (JSON or ZIP)</legend>
+    <label>Import file <input type="file" name="casePackage" accept=".json,.zip,application/json,application/zip"></label>
+    <div class="ggib-toolbar"><button type="button" data-action="importCase">Import as private case</button><button type="button" class="ggib-danger" data-action="restoreBackup">Restore saved progress</button>{{#if hasCase}}<button type="button" data-action="exportCase">Export JSON</button><button type="button" data-action="exportZip">Export ZIP with artwork</button>{{/if}}</div>
+    {{#if hasCase}}<div class="ggib-toolbar"><button type="button" data-action="exportBackup">Backup JSON (GM only)</button><button type="button" data-action="exportBackupZip">Backup ZIP (GM only)</button><button type="button" data-action="exportPlayer">Export discovered evidence (player-safe HTML)</button></div>{{/if}}
+    <p class="ggib-hint">Preparation and backup packages contain GM secrets. Import privately by default. Restore saved progress explicitly republishes saved snapshots. Player-safe HTML contains only published text and no artwork.</p>
+  </fieldset>
+    {{#if hasCase}}
+    <fieldset><legend>Artwork diagnostic</legend>
+      <p class="ggib-hint">Check saved draft, published snapshot, subject and theme artwork from this GM client. No files or journals are changed. A failed check may mean missing, inaccessible or unsupported artwork; successful display does not guarantee ZIP export or player access.</p>
+      <button type="button" data-action="diagnoseArtwork"><i class="fa-solid fa-magnifying-glass"></i> Check artwork</button>
+      {{#if artworkReport}}
+        <p><strong>{{artworkReport.total}} unique paths checked · {{artworkReport.failed}} unavailable</strong>{{#if artworkReport.excluded}} · {{artworkReport.excluded}} restricted/incomplete records excluded{{/if}}</p>
+        <div class="ggib-art-report" role="region" aria-label="Artwork check results">
+          {{#each artworkReport.results}}<article class="{{#unless ok}}ggib-art-failed{{/unless}}"><strong>{{#if ok}}Available{{else}}Unavailable{{/if}} — {{detail}}</strong><code>{{path}}</code><small>{{usesText}}</small></article>{{/each}}
+        </div>
+        <p class="ggib-hint">To replace a private image, edit its saved draft or subject on the corresponding tab. Existing snapshots stay unchanged until explicitly withdrawn and republished. Rerun this check after edits.</p>
+      {{/if}}
+    </fieldset>
+    {{/if}}
+  </section>
 </section>

@@ -18,6 +18,8 @@ test("layout capacity is independent from case data",()=>{
 test("board creation excludes private case data and does not activate",()=>{
   const s=makeBoardData("opaque");
   assert.equal(s.name,"Investigation Board");assert.equal(s.active,false);
+  assert.equal(makeBoardData("opaque","Example").name,"Investigation Board — Example");
+  assert.equal(makeBoardData("opaque","Example").navName,"Investigation Board");
   assert.equal(s.width,theme.width);assert.equal(s.height,theme.height);
   assert.ok(!JSON.stringify(s).includes("SECRET"));
   const a={getFlag:()=> "a"},b={getFlag:()=> "b"};

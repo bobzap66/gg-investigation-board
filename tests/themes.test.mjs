@@ -1,0 +1,30 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {scifiTheme,scifiCatalog,templatesFor,templateFor,artworkChoices,layoutForTheme} from "../scripts/core/catalog.mjs";
+import {getLayout} from "../scripts/board/layouts.mjs";
+import {makeBoardData} from "../scripts/board/scene.mjs";
+import {validateCasePackage} from "../scripts/core/portability.mjs";
+test("theme asset metadata and template parity",()=>{
+  assert.deepEqual(scifiTheme,JSON.parse(readFileSync("assets/themes/scifi/theme.json")));
+  assert.deepEqual(scifiCatalog,JSON.parse(readFileSync("assets/evidence/scifi/catalog.json")));
+  const inventory=JSON.parse(readFileSync("assets/themes/scifi/artwork-inventory.json"));
+  for(const a of [...inventory.assets,...scifiCatalog.templates.map(t=>({path:t.image,sha256:t.sha256}))])assert.equal(createHash("sha256").update(readFileSync(a.path)).digest("hex"),a.sha256);
+  assert.equal(templatesFor("scifi").length,25);
+  assert.equal(new Set(templatesFor().map(t=>t.id)).size,25);
+  assert.equal(templateFor("recovered-datapad").fields[2].id,"field3");
+  assert.equal(artworkChoices("all").length,43);
+  assert.equal(artworkChoices("fantasy").length,21);
+  assert.equal(artworkChoices("scifi").length,22);
+});
+test("both themes share twelve slot IDs and portable layout validation",()=>{
+  const layout=getLayout(layoutForTheme("scifi"));
+  assert.deepEqual(layout.slots.map(s=>s.id),getLayout().slots.map(s=>s.id));
+  for(const r of [...layout.slots,layout.subject,layout.subjectName])assert.ok(r.x>=0&&r.y>=0&&r.x+r.width<=1&&r.y+r.height<=1);
+  const scene=makeBoardData("a","Test","scifi");
+  assert.equal(scene.levels[0].background.src,"modules/gg-investigation-board/assets/themes/scifi/board.webp");
+  const data={format:"gg-investigation-board.case",version:1,case:{name:"Mixed"},evidence:[{key:"one",title:"Datapad",templateId:"recovered-datapad"},{key:"two",title:"Letter",templateId:"correspondence"}],board:{themeId:"scifi",placements:[{slot:"slot-12",evidenceKey:"one"}]}};
+  assert.equal(validateCasePackage(data).board.layoutId,"scifi-standard");
+  assert.throws(()=>validateCasePackage({...data,board:{themeId:"scifi",layoutId:"standard"}}));
+});

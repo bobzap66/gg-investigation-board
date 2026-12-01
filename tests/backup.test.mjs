@@ -1,0 +1,31 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {encodeBackup,validateBackup,privatePreparation,playerRecordHTML} from "../scripts/core/backup.mjs";
+import {encodeCaseZip,decodeCaseZip,remapCaseArtwork} from "../scripts/core/portable-artwork.mjs";
+const draft={evidenceId:"id1",revision:2,title:"Clue",description:"NEW SECRET",gmNotes:"GM SECRET",templateId:"generic",image:"private.png"};
+const record={name:"PRIVATE CASE",board:{themeId:"scifi",layoutId:"scifi-standard",plannedSubject:{name:"PRIVATE SUBJECT",image:"private.png"},subject:{name:"Known subject",image:"public.png"},plannedPlacements:[{slot:"slot-2",evidenceId:"id1"}],placements:[{slot:"slot-1",evidenceId:"id1"}]}};
+const snapshot={...draft,sourceRevision:1,description:"<script>old public</script>",image:"public.png"};
+test("backup keeps separate plans, published snapshot and private preparation",()=>{
+ const b=encodeBackup(record,[draft],[snapshot],{shared:true,publicName:"Known case"});
+ assert.equal(b.progress.snapshots[0].stale,true);
+ assert.equal(b.progress.subject.name,"Known subject");
+ assert.equal(b.preparation.board.subject.name,"PRIVATE SUBJECT");
+ assert.equal(b.preparation.board.placements.length,1);
+ assert.equal(privatePreparation(b).board.placements.length,2);
+ assert.ok(!JSON.stringify(b.progress).includes("GM SECRET"));
+ const invalid=structuredClone(b);invalid.progress.placements[0].evidenceKey="missing";
+ assert.throws(()=>validateBackup(invalid));
+ const invalid2=structuredClone(b);invalid2.progress.snapshots[0].gmNotes="secret";assert.throws(()=>validateBackup(invalid2));
+ const html=playerRecordHTML([snapshot]);assert.ok(html.includes("&lt;script&gt;old public&lt;/script&gt;"));assert.ok(!html.includes("<script>"));assert.ok(!html.includes("GM SECRET"));assert.ok(!html.includes("public.png"));
+});
+test("backup ZIP includes and remaps both public and private art",async()=>{
+ const b=encodeBackup(record,[draft],[snapshot],{shared:true,publicName:"Known case"});
+ const png=Uint8Array.from([137,80,78,71,13,10,26,10,...Array(16).fill(0)]),verify=async()=>{};
+ const zip=await encodeCaseZip(b,{verify,load:async()=>png});
+ const pack=await decodeCaseZip(zip,{verify});
+ assert.equal(pack.assets.size,2);
+ const remapped=await remapCaseArtwork(pack,async name=>"uploads/"+name);
+ assert.equal(remapped.preparation.board.subject.image,remapped.preparation.evidence[0].image);
+ assert.equal(remapped.progress.subject.image,remapped.progress.snapshots[0].image);
+ assert.notEqual(remapped.progress.subject.image,remapped.preparation.board.subject.image);
+});
